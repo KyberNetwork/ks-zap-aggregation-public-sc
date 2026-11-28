@@ -19,6 +19,9 @@ contract VenusActionAdapter is ILendingActionAdapter {
   using CommonLibrary for address;
   using TokenHelper for address;
 
+  /// @notice Thrown when a Venus call returns a nonzero error code
+  error VenusError(uint256 errorCode);
+
   function getPosition(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -119,7 +122,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
       }
       vCollateralToken.mint{value: supplyAmount}();
     } else {
-      vCollateralToken.mintBehalf(onBehalfOf, supplyAmount);
+      _checkErrorCode(vCollateralToken.mintBehalf(onBehalfOf, supplyAmount));
     }
   }
 
@@ -132,13 +135,13 @@ contract VenusActionAdapter is ILendingActionAdapter {
     withdrawAmount = Math.min(withdrawAmount, vCollateralToken.balanceOfUnderlying(onBehalfOf));
 
     if (onBehalfOf == address(this)) {
-      vCollateralToken.redeemUnderlying(withdrawAmount);
+      _checkErrorCode(vCollateralToken.redeemUnderlying(withdrawAmount));
     } else {
       if (collateralToken.isNative()) {
         revert WithdrawCollateralOnBehalfOfNotSupported();
       }
 
-      vCollateralToken.redeemUnderlyingBehalf(onBehalfOf, withdrawAmount);
+      _checkErrorCode(vCollateralToken.redeemUnderlyingBehalf(onBehalfOf, withdrawAmount));
     }
   }
 
@@ -154,13 +157,13 @@ contract VenusActionAdapter is ILendingActionAdapter {
     }
 
     if (onBehalfOf == address(this)) {
-      vDebtToken.borrow(borrowAmount);
+      _checkErrorCode(vDebtToken.borrow(borrowAmount));
     } else {
       if (debtToken.isNative()) {
         revert BorrowOnBehalfOfNotSupported();
       }
 
-      vDebtToken.borrowBehalf(onBehalfOf, borrowAmount);
+      _checkErrorCode(vDebtToken.borrowBehalf(onBehalfOf, borrowAmount));
     }
   }
 
@@ -179,7 +182,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     if (debtToken.isNative()) {
       vDebtToken.repayBorrowBehalf{value: repayAmount}(onBehalfOf);
     } else {
-      vDebtToken.repayBorrowBehalf(onBehalfOf, repayAmount);
+      _checkErrorCode(vDebtToken.repayBorrowBehalf(onBehalfOf, repayAmount));
     }
   }
 
@@ -189,10 +192,15 @@ contract VenusActionAdapter is ILendingActionAdapter {
     if (onBehalfOf == address(this)) {
       address[] memory vTokens = new address[](1);
       vTokens[0] = address(vToken);
-      comptroller.enterMarkets(vTokens);
+      _checkErrorCode(comptroller.enterMarkets(vTokens)[0]);
     } else {
-      comptroller.enterMarketBehalf(onBehalfOf, address(vToken));
+      _checkErrorCode(comptroller.enterMarketBehalf(onBehalfOf, address(vToken)));
     }
+  }
+
+  /// @notice Reverts with `VenusError` when `errorCode` is not zero
+  function _checkErrorCode(uint256 errorCode) internal pure {
+    if (errorCode != 0) revert VenusError(errorCode);
   }
 
   function _decodeLendingContext(bytes calldata lendingContext)
