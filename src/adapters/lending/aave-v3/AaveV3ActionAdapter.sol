@@ -14,11 +14,14 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 
+/// @title AaveV3ActionAdapter
+/// @notice Lending action adapter of Aave V3 pools
 contract AaveV3ActionAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using CommonLibrary for address;
   using TokenHelper for address;
 
+  /// @inheritdoc ILendingActionAdapter
   function getPosition(
     bytes calldata lendingContext,
     address collateralToken,
@@ -33,6 +36,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     debtAmount = reserveData.variableDebtTokenAddress.balanceOf(user);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -43,6 +47,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     _supplyCollateral(pool, approvalFlag, collateralToken, supplyAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -53,6 +58,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(pool, collateralToken, withdrawAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address debtToken,
@@ -63,6 +69,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     _borrow(pool, debtToken, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -73,6 +80,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     _repay(pool, approvalFlag, debtToken, repayAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -86,6 +94,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     _borrow(pool, debtToken, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -134,6 +143,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     IPool(pool).borrow(debtToken, borrowAmount, 2, 0, onBehalfOf);
   }
 
+  /// @notice Repays variable debt of `onBehalfOf`, where `type(uint256).max` repays all of it
   function _repay(
     IPool pool,
     bool approvalFlag,
@@ -143,6 +153,11 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
   ) internal {
     if (approvalFlag) {
       debtToken.forceApproveInf(address(pool));
+    }
+    // The pool accepts `type(uint256).max` only from the borrower itself. For another borrower,
+    // the adapter replaces the maximum with the current variable debt of that borrower.
+    if (repayAmount == type(uint256).max && onBehalfOf != address(this)) {
+      repayAmount = IPool(pool).getReserveVariableDebtToken(debtToken).balanceOf(onBehalfOf);
     }
     IPool(pool).repay(debtToken, repayAmount, 2, onBehalfOf);
   }

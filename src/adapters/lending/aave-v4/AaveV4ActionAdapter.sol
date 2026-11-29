@@ -14,11 +14,14 @@ import {ITakerPositionManager} from '../../../vendors/aave-v4/ITakerPositionMana
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 
+/// @title AaveV4ActionAdapter
+/// @notice Lending action adapter of Aave V4 spokes
 contract AaveV4ActionAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using CommonLibrary for address;
   using TokenHelper for address;
 
+  /// @inheritdoc ILendingActionAdapter
   function getPosition(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -35,6 +38,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     debtAmount = spoke.getUserTotalDebt(debtReserveId, user);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -58,6 +62,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -69,6 +74,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(spoke, takerPositionManager, colReserveId, withdrawAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address, // debtToken
@@ -80,6 +86,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     _borrow(spoke, takerPositionManager, debtReserveId, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -97,6 +104,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -126,6 +134,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     _borrow(spoke, takerPositionManager, debtReserveId, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -201,6 +210,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @notice Repays debt of `onBehalfOf`, where `type(uint256).max` repays all of it
   function _repay(
     ISpoke spoke,
     IGiverPositionManager giverPositionManager,
@@ -218,6 +228,11 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     } else {
       if (approvalFlag) {
         debtToken.forceApproveInf(address(giverPositionManager));
+      }
+      // The giver position manager refuses `type(uint256).max`. The adapter replaces the maximum
+      // with the current total debt of `onBehalfOf`.
+      if (repayAmount == type(uint256).max) {
+        repayAmount = spoke.getUserTotalDebt(debtReserveId, onBehalfOf);
       }
       giverPositionManager.repayOnBehalfOf(address(spoke), debtReserveId, repayAmount, onBehalfOf);
     }
