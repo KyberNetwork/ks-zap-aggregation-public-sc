@@ -256,6 +256,10 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
     // The withdrawn collateral token is converted to the loan token that repays the flash loan
     if (collateralToken != loanToken) _convertBalanceTo(loanToken);
     loanToken.safeTransfer(FLASH_LOAN_ADAPTER, amount);
+
+    // The remaining balance returns to the form of the collateral token, so the sweep of the
+    // collateral token transfers it to the owner
+    if (collateralToken != loanToken) _convertBalanceTo(collateralToken);
   }
 
   /// @dev Returns `amount` of `loanToken` in units of `lendingToken`, which must be the same token
