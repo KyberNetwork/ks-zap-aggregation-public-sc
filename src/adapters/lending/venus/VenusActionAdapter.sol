@@ -126,22 +126,36 @@ contract VenusActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @notice Withdraws collateral of `onBehalfOf`, where an amount of at least the collateral
+  /// balance redeems all vTokens of `onBehalfOf`
   function _withdrawCollateral(
     IVToken vCollateralToken,
     address collateralToken,
     uint256 withdrawAmount,
     address onBehalfOf
   ) internal {
-    withdrawAmount = Math.min(withdrawAmount, vCollateralToken.balanceOfUnderlying(onBehalfOf));
+    uint256 underlyingBalance = vCollateralToken.balanceOfUnderlying(onBehalfOf);
+    // `redeemUnderlying` rounds the vTokens down and would leave 1 vToken after a full withdrawal.
+    bool redeemAll = withdrawAmount >= underlyingBalance;
 
     if (onBehalfOf == address(this)) {
-      _checkErrorCode(vCollateralToken.redeemUnderlying(withdrawAmount));
+      if (redeemAll) {
+        _checkErrorCode(vCollateralToken.redeem(vCollateralToken.balanceOf(address(this))));
+      } else {
+        _checkErrorCode(vCollateralToken.redeemUnderlying(withdrawAmount));
+      }
     } else {
       if (collateralToken.isNative()) {
         revert WithdrawCollateralOnBehalfOfNotSupported();
       }
 
-      _checkErrorCode(vCollateralToken.redeemUnderlyingBehalf(onBehalfOf, withdrawAmount));
+      if (redeemAll) {
+        _checkErrorCode(
+          vCollateralToken.redeemBehalf(onBehalfOf, vCollateralToken.balanceOf(onBehalfOf))
+        );
+      } else {
+        _checkErrorCode(vCollateralToken.redeemUnderlyingBehalf(onBehalfOf, withdrawAmount));
+      }
     }
   }
 

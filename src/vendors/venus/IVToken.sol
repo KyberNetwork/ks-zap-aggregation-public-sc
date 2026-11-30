@@ -10,6 +10,8 @@ interface IVToken {
 
   function redeem(uint256 redeemTokens) external returns (uint256);
 
+  function redeemBehalf(address redeemer, uint256 redeemTokens) external returns (uint256);
+
   function redeemUnderlying(uint256 redeemAmount) external returns (uint256);
 
   function redeemUnderlyingBehalf(address redeemer, uint256 redeemAmount) external returns (uint256);
@@ -29,6 +31,8 @@ interface IVToken {
   function balanceOfUnderlying(address account) external returns (uint256);
 
   function borrowBalanceCurrent(address account) external returns (uint256);
+
+  function balanceOf(address owner) external view returns (uint256);
 
   function underlying() external view returns (address);
 
