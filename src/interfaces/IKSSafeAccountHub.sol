@@ -45,7 +45,14 @@ interface IKSSafeAccountHub is IERC721Permit_v4, IUnorderedNonce, IERC721 {
   /// @notice Emitted when a Safe Account is registered
   event CreateSafe(address indexed safe, address indexed owner, uint256 indexed tokenId);
 
-  /// @notice Register a Safe Account
+  /**
+   * @notice Register a Safe Account
+   * @param owner The owner of the Safe Account and the receiver of its token
+   * @param saltNonce A nonce of the caller. The Safe proxy factory receives
+   * `uint256(keccak256(abi.encode(caller, saltNonce)))` as its nonce, so the address of the Safe
+   * Account depends on the caller and `saltNonce`.
+   * @return safe The address of the Safe Account
+   */
   function createSafe(address owner, uint256 saltNonce) external returns (address safe);
 
   /// @notice Get the next token ID

@@ -88,8 +88,10 @@ contract KSSafeAccountHub is
       ISafe.setup, (owners, 1, address(0), '', address(0), address(0), 0, payable(address(0)))
     );
 
-    safe = ISafeProxyFactory(SAFE_PROXY_FACTORY)
-      .createProxyWithNonce(SAFE_SINGLETON, initializer, saltNonce);
+    // The salt holds the caller, so another account cannot take the address of the Safe Account
+    uint256 salt = uint256(keccak256(abi.encode(msg.sender, saltNonce)));
+    safe =
+      ISafeProxyFactory(SAFE_PROXY_FACTORY).createProxyWithNonce(SAFE_SINGLETON, initializer, salt);
 
     _execTx(safe, abi.encodeCall(ISafe.enableModule, (address(this))));
     _execTx(safe, abi.encodeCall(ISafe.swapOwner, (SENTINEL_OWNERS, address(this), owner)));
