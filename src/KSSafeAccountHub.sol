@@ -80,7 +80,8 @@ contract KSSafeAccountHub is
 
   /// @inheritdoc IKSSafeAccountHub
   function createSafe(address owner, uint256 saltNonce) external returns (address safe) {
-    /// @dev Ownership is transferred to the owner after setup
+    // This contract is the only owner of the Safe Account and stays so. Its module transactions
+    // act for the holder of the token.
     address[] memory owners = new address[](1);
     owners[0] = address(this);
 
@@ -94,10 +95,9 @@ contract KSSafeAccountHub is
       ISafeProxyFactory(SAFE_PROXY_FACTORY).createProxyWithNonce(SAFE_SINGLETON, initializer, salt);
 
     _execTx(safe, abi.encodeCall(ISafe.enableModule, (address(this))));
-    _execTx(safe, abi.encodeCall(ISafe.swapOwner, (SENTINEL_OWNERS, address(this), owner)));
 
     uint256 tokenId = nextTokenId++;
-    /// The owner is the account that created the Safe, and a receiver hook is not required.
+    // The owner receives the token, and a receiver hook is not required.
     // forge-lint: disable-next-line(unsafe-oz-erc721-mint)
     _mint(owner, tokenId);
     safeToTokenId[safe] = tokenId;
@@ -127,6 +127,26 @@ contract KSSafeAccountHub is
     returnData = _delegateCallFromSafe(safe, target, data);
 
     _transfer(address(this), owner, tokenId);
+  }
+
+  /// @inheritdoc IKSSafeAccountHub
+  function execTransaction(uint256 tokenId, address to, uint256 value, bytes calldata data)
+    external
+    nonReentrant
+    returns (bytes memory returnData)
+  {
+    // The holder of the token acts for the Safe Account. While this contract holds the token, no
+    // caller passes.
+    require(msg.sender == ownerOf(tokenId), UnauthorizedCaller(msg.sender));
+    address safe = tokenIdToSafe[tokenId];
+    // A call from the Safe Account to itself could change its owners, modules, guard or fallback
+    // handler
+    require(to != safe, SafeSelfCall());
+
+    bool success;
+    (success, returnData) =
+      ISafe(safe).execTransactionFromModuleReturnData(to, value, data, ISafe.Operation.Call);
+    if (!success) revert SafeModuleExecutionFailed(returnData);
   }
 
   /// @dev Refuses the transfers of the token other than to or from this contract while an order of

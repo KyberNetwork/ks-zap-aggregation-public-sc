@@ -121,14 +121,4 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
     uint256 amount,
     address owner
   ) external;
-
-  /**
-   * @notice Transfers the whole balance of each of `tokens` to `recipient`
-   * @dev A Safe Account delegatecalls it, so the balances are those of the Safe Account. The caller
-   * of the Safe Account must be the holder of the NFT of the Safe Account, which is
-   * KSSafeAccountHub while it holds the token.
-   * @param tokens The tokens to transfer, with the native address for the native balance
-   * @param recipient The account that receives the balances
-   */
-  function withdrawTokens(address[] calldata tokens, address recipient) external;
 }

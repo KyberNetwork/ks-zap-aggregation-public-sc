@@ -60,18 +60,6 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
     FLASH_LOAN_ADAPTER = flashLoanAdapter;
   }
 
-  /// @inheritdoc IZapLeverageAdapter
-  function withdrawTokens(address[] calldata tokens, address recipient) external {
-    IKSSafeAccountHub safeAccountHub = IKSSafeAccountHub(SAFE_ACCOUNT_HUB);
-    uint256 tokenId = safeAccountHub.safeToTokenId(address(this));
-    address holder = safeAccountHub.ownerOf(tokenId);
-    require(msg.sender == holder, UnauthorizedCaller(msg.sender));
-
-    for (uint256 i = 0; i < tokens.length; i++) {
-      tokens[i].safeTransfer(recipient, tokens[i].selfBalance());
-    }
-  }
-
   /**
    * @inheritdoc IFlashLoanReceiver
    * @dev `ownerData` is `abi.encode(address safe, address owner, bytes leverageData)`, with

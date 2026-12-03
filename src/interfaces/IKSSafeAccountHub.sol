@@ -16,8 +16,12 @@ interface IKSSafeAccountHub is IERC721Permit_v4, IUnorderedNonce, IERC721 {
   /// @notice Thrown when the execution fails
   error SafeModuleExecutionFailed(bytes reason);
 
-  /// @notice Thrown when the caller of {execute} is not the flash loan adapter
+  /// @notice Thrown when the caller of {execute} is not the flash loan adapter, or the caller of
+  /// {execTransaction} does not hold the token
   error UnauthorizedCaller(address caller);
+
+  /// @notice Thrown when {execTransaction} targets the Safe Account itself
+  error SafeSelfCall();
 
   /// @notice Thrown when {execute} runs for a Safe Account that it already ran for in the
   /// transaction
@@ -42,12 +46,28 @@ interface IKSSafeAccountHub is IERC721Permit_v4, IUnorderedNonce, IERC721 {
     external
     returns (bytes memory returnData);
 
+  /**
+   * @notice Makes the Safe Account of `tokenId` call `to`, as a module transaction of this
+   * contract
+   * @dev Only the holder of the token may call it, so no caller passes while this contract holds
+   * the token. It is call only and refuses `to` equal to the Safe Account, because a call from
+   * the Safe Account to itself could change its owners, modules, guard or fallback handler.
+   * @param tokenId The token of the Safe Account
+   * @param to The target of the call
+   * @param value The native amount that the Safe Account sends, from its own balance
+   * @param data The calldata of the call
+   * @return returnData The return data of the call
+   */
+  function execTransaction(uint256 tokenId, address to, uint256 value, bytes calldata data)
+    external
+    returns (bytes memory returnData);
+
   /// @notice Emitted when a Safe Account is registered
   event CreateSafe(address indexed safe, address indexed owner, uint256 indexed tokenId);
 
   /**
    * @notice Register a Safe Account
-   * @param owner The owner of the Safe Account and the receiver of its token
+   * @param owner The receiver of the token of the Safe Account
    * @param saltNonce A nonce of the caller. The Safe proxy factory receives
    * `uint256(keccak256(abi.encode(caller, saltNonce)))` as its nonce, so the address of the Safe
    * Account depends on the caller and `saltNonce`.
