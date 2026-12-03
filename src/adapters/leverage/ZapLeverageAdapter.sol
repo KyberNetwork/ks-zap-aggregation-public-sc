@@ -224,13 +224,11 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
   ) internal {
     address collateralToken = params.collateralToken;
     address debtToken = params.debtToken;
-    bool withdrawFull = params.withdrawFull;
-    uint256 withdrawAmount =
-      withdrawFull ? type(uint256).max : _lendingAmount(loanToken, collateralToken, amount);
+    uint256 withdrawAmount = _lendingAmount(loanToken, collateralToken, amount);
 
     // The balance of the Safe is held in the form of the debt token before it is repaid
     _convertBalanceTo(debtToken);
-    uint256 repayAmount = withdrawFull ? type(uint256).max : debtToken.selfBalanceMinusOne();
+    uint256 repayAmount = debtToken.selfBalanceMinusOne();
     require(
       repayAmount >= params.minDebtRepay,
       LeverageInsufficientDebtRepay(repayAmount, params.minDebtRepay)
@@ -239,6 +237,13 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
       withdrawAmount <= params.maxCollateralWithdraw,
       LeverageExcessiveCollateralWithdraw(withdrawAmount, params.maxCollateralWithdraw)
     );
+
+    // A full decrease repays the whole debt and withdraws the whole collateral. The limits above
+    // bound the debt token balance and the collateral that repays the flash loan.
+    if (params.withdrawFull) {
+      repayAmount = type(uint256).max;
+      withdrawAmount = type(uint256).max;
+    }
 
     bytes memory actionCallData = abi.encodeCall(
       ILendingActionAdapter.repayAndWithdrawCollateral,

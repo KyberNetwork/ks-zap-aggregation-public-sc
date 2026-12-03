@@ -70,11 +70,12 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
    * form
    * @param debtToken The debt token repaid, the native token for the native balance
    * @param withdrawFull Whether the whole collateral is withdrawn and the whole debt repaid
-   * @param minDebtRepay The minimum amount of `debtToken` repaid. With `withdrawFull` the amount is
-   * `type(uint256).max`.
-   * @param maxCollateralWithdraw The maximum amount of `collateralToken` withdrawn. With
-   * `withdrawFull` the amount is `type(uint256).max`, so a full withdrawal needs
-   * `type(uint256).max`.
+   * @param minDebtRepay The minimum balance of `debtToken` in the Safe Account before the repay.
+   * Without `withdrawFull` that balance is repaid. With `withdrawFull` the whole debt is repaid and
+   * the rest of the balance is swept.
+   * @param maxCollateralWithdraw The maximum amount of `collateralToken` that repays the flash
+   * loan. Without `withdrawFull` that is the amount withdrawn. With `withdrawFull` the whole
+   * collateral is withdrawn and the rest is swept.
    * @param minSweepAmounts The minimum amounts of `collateralToken` (value0) and `debtToken`
    * (value1) transferred to the owner after the decrease. A balance less 1 wei that is zero or below
    * its minimum stays in the Safe Account.
