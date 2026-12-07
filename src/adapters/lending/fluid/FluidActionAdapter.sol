@@ -15,6 +15,9 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 
 import {IERC721} from 'openzeppelin-contracts/contracts/token/ERC721/IERC721.sol';
+import {
+  IERC721Enumerable
+} from 'openzeppelin-contracts/contracts/token/ERC721/extensions/IERC721Enumerable.sol';
 import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 
 /// @title FluidActionAdapter
@@ -29,16 +32,21 @@ contract FluidActionAdapter is ILendingActionAdapter {
 
   receive() external payable {}
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev The NFT id 0 of the lending context, which opens a position, reads the newest NFT of the
+   * vault factory. Use it only directly after an opening call, which minted that NFT.
+   */
   function getNormalizedHF(bytes calldata lendingContext, address)
     external
     view
     returns (uint256 normalizedHF)
   {
-    (, address resolver,, uint256 nftId) = _decodeLendingContext(lendingContext);
+    (address vault, address resolver,, uint256 nftId) = _decodeLendingContext(lendingContext);
 
     if (nftId == 0) {
-      return type(uint256).max;
+      // The vault factory mints the NFT id `totalSupply` after it increments it
+      nftId = IERC721Enumerable(IFluidVaultT1(vault).VAULT_FACTORY()).totalSupply();
     }
 
     (
