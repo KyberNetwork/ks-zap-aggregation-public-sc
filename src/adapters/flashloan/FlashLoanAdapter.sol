@@ -38,9 +38,11 @@ import {Address} from 'openzeppelin-contracts/contracts/utils/Address.sol';
  * @notice Takes a flash loan and delegatecalls a target while the loan is held, as a callee of
  * {AHV2ProxyCallee}
  * @dev The owner data names the target and its owner data. The solver data names the loan and the
- * solver data of the target. The target is delegatecalled in the context of this contract, holding
- * the loan, and must leave the amounts owed in it. The callbacks are accepted only from the
- * callback caller that the solver data names for the running flash loan.
+ * solver data of the target.
+ * @dev The target is delegatecalled in the context of this contract, holding the loan, and must
+ * leave the amounts owed in it.
+ * @dev The callbacks are accepted only from the callback caller that the solver data names for the
+ * running flash loan.
  */
 contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
   using CalldataDecoder for bytes;
@@ -63,8 +65,8 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
   address internal immutable PROXY_CALLEE;
 
   /// @dev Flash loan state of the transaction: the callback caller of the running flash loan in the
-  /// low 160 bits, and the phase above them. The phase is 0 when no flash loan runs, `LOAN_STARTED` or
-  /// `CALLBACK_RUNNING`.
+  /// low 160 bits, and the phase above them. The phase is 0 when no flash loan runs, `LOAN_STARTED`
+  /// or `CALLBACK_RUNNING`.
   uint256 private transient loanState;
 
   /// @dev Requires that the caller is the proxy callee
@@ -103,10 +105,10 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
   /**
    * @inheritdoc IAHV2Callee
    * @dev `ownerData` is `abi.encode(address target, bytes targetOwnerData)`. `solverData` is
-   * `abi.encode(uint256 source, address callbackCaller, bytes flashLoanParams,
-   * bytes targetSolverData)`: `source` is a {FlashLoanSource}, `callbackCaller` is the only account
-   * whose callback is accepted, and the first word of `flashLoanParams` is the lender. In the
-   * callback, `target` is delegatecalled through {IFlashLoanReceiver-receiveFlashLoan} with the loaned
+   * `abi.encode(uint256 source, address callbackCaller, bytes flashLoanParams, bytes
+   * targetSolverData)`: `source` is a {FlashLoanSource}, `callbackCaller` is the only account whose
+   * callback is accepted, and the first word of `flashLoanParams` is the lender. In the callback,
+   * `target` is delegatecalled through {IFlashLoanReceiver-receiveFlashLoan} with the loaned
    * tokens, the amounts owed, `targetOwnerData` and `targetSolverData`, and the loan is repaid
    * afterwards.
    * @return The empty bytes
@@ -122,7 +124,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     address callbackCaller = solverData.decodeAddress(1);
     _setLoanState(LOAN_STARTED, callbackCaller);
 
-    // The callback caller is part of the signed solver data, so the payload is not bound to a hash
+    // The callback caller is part of the signed solver data, so no hash binds the payload
     bytes memory payload = _buildPayload(ownerData, solverData);
     bytes calldata flashLoanParams = solverData.decodeBytes(2);
 
@@ -181,6 +183,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     }
   }
 
+  /// @dev Starts an Aave V3 flash loan of several tokens
   function _handleAaveV3(bytes calldata flashLoanParams, bytes memory payload) internal {
     address pool = flashLoanParams.decodeAddress(0);
     uint256[] calldata amounts = flashLoanParams.decodeUint256Array(2);
@@ -209,6 +212,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
       );
   }
 
+  /// @dev Starts an ERC3156 flash loan of one token
   function _handleERC3156(bytes calldata flashLoanParams, bytes memory payload) internal {
     address lender = flashLoanParams.decodeAddress(0);
     BoolAddress tokenInfo = BoolAddress.wrap(flashLoanParams.decodeUint256(1));
@@ -224,6 +228,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
       .flashLoan(IERC3156FlashBorrower(address(this)), token, amount, callbackData);
   }
 
+  /// @dev Starts a Morpho Blue flash loan of one token
   function _handleMorphoBlue(bytes calldata flashLoanParams, bytes memory payload) internal {
     address morpho = flashLoanParams.decodeAddress(0);
     BoolAddress tokenInfo = BoolAddress.wrap(flashLoanParams.decodeUint256(1));
@@ -238,6 +243,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     IMorpho(morpho).flashLoan(token, amount, callbackData);
   }
 
+  /// @dev Starts a Uniswap V3 pool flash loan
   function _handleUniswapV3(bytes calldata flashLoanParams, bytes memory payload) internal {
     address pool = flashLoanParams.decodeAddress(0);
     uint256 amount0 = flashLoanParams.decodeUint256(1);
@@ -247,6 +253,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     IUniswapV3Pool(pool).flash(address(this), amount0, amount1, callbackData);
   }
 
+  /// @dev Starts a Uniswap V4 flash loan of several tokens through the pool manager unlock
   function _handleUniswapV4(bytes calldata flashLoanParams, bytes memory payload) internal {
     address poolManager = flashLoanParams.decodeAddress(0);
     address[] calldata tokens = flashLoanParams.decodeAddressArray(1);
@@ -256,6 +263,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     IPoolManager(poolManager).unlock(callbackData);
   }
 
+  /// @dev Starts a Pancake Infinity flash loan of several tokens through the vault lock
   function _handlePancakeInfinity(bytes calldata flashLoanParams, bytes memory payload) internal {
     address vault = flashLoanParams.decodeAddress(0);
     address[] calldata tokens = flashLoanParams.decodeAddressArray(1);
@@ -265,6 +273,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     IPancakeInfinityVault(vault).lock(callbackData);
   }
 
+  /// @dev Starts an Euler V2 flash loan of the asset of the vault
   function _handleEuler(bytes calldata flashLoanParams, bytes memory payload) internal {
     address vault = flashLoanParams.decodeAddress(0);
     uint256 amount = flashLoanParams.decodeUint256(1);
@@ -273,7 +282,14 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     IEVault(vault).flashLoan(amount, callbackData);
   }
 
-  /// @dev Aave V3 flash loan callback. The pool pulls the amounts owed after the callback returns.
+  /**
+   * @dev Aave V3 flash loan callback. The pool pulls the amounts owed after the callback returns.
+   * @param assets The loaned tokens
+   * @param amounts The loaned amounts
+   * @param fees The fee of each loan
+   * @param callbackData The data that {execute} passed to the lender
+   * @return Whether the callback succeeded
+   */
   function executeOperation(
     address[] calldata assets,
     uint256[] calldata amounts,
@@ -288,7 +304,14 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     return true;
   }
 
-  /// @dev ERC3156 flash loan callback. The lender pulls the amount owed after the callback returns.
+  /**
+   * @dev ERC3156 flash loan callback. The lender pulls the amount owed after the callback returns.
+   * @param token The loaned token
+   * @param amount The loaned amount
+   * @param fee The fee of the loan
+   * @param callbackData The data that {execute} passed to the lender
+   * @return The ERC3156 callback success value
+   */
   function onFlashLoan(
     address, // initiator
     address token,
@@ -308,8 +331,12 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     return keccak256('ERC3156FlashBorrower.onFlashLoan');
   }
 
-  /// @dev Morpho Blue flash loan callback. The lender pulls the amount owed after the callback
-  /// returns.
+  /**
+   * @dev Morpho Blue flash loan callback. The lender pulls the amount owed after the callback
+   * returns.
+   * @param amount The loaned amount
+   * @param callbackData The data that {execute} passed to the lender
+   */
   function onMorphoFlashLoan(uint256 amount, bytes calldata callbackData)
     external
     onlyFlashLoanCallback
@@ -317,8 +344,12 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     _onSingleTokenLoan(amount, callbackData);
   }
 
-  /// @dev Lista Dao flash loan callback. The lender pulls the amount owed after the callback
-  /// returns.
+  /**
+   * @dev Lista Dao flash loan callback. The lender pulls the amount owed after the callback
+   * returns.
+   * @param amount The loaned amount
+   * @param callbackData The data that {execute} passed to the lender
+   */
   function onMoolahFlashLoan(uint256 amount, bytes calldata callbackData)
     external
     onlyFlashLoanCallback
@@ -326,7 +357,12 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     _onSingleTokenLoan(amount, callbackData);
   }
 
-  /// @dev Uniswap V3 flash loan callback
+  /**
+   * @dev Uniswap V3 flash loan callback
+   * @param fee0 The fee of the token0 loan
+   * @param fee1 The fee of the token1 loan
+   * @param callbackData The data that {execute} passed to the lender
+   */
   function uniswapV3FlashCallback(uint256 fee0, uint256 fee1, bytes calldata callbackData)
     external
     onlyFlashLoanCallback
@@ -365,7 +401,11 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     _transferTokens(tokens, payAmounts, msg.sender);
   }
 
-  /// @dev Uniswap V4 unlock callback
+  /**
+   * @dev Uniswap V4 unlock callback
+   * @param callbackData The data that {execute} passed to the lender
+   * @return The empty bytes
+   */
   function unlockCallback(bytes calldata callbackData)
     external
     onlyFlashLoanCallback
@@ -388,7 +428,11 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     return '';
   }
 
-  /// @dev Pancake Infinity lock acquired callback
+  /**
+   * @dev Pancake Infinity lock acquired callback
+   * @param callbackData The data that {execute} passed to the lender
+   * @return The empty bytes
+   */
   function lockAcquired(bytes calldata callbackData)
     external
     onlyFlashLoanCallback
@@ -411,7 +455,10 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     return '';
   }
 
-  /// @dev Euler flash loan callback. The amount is transferred to the lender after the target runs.
+  /**
+   * @dev Euler flash loan callback. The amount is transferred to the lender after the target runs.
+   * @param callbackData The data that {execute} passed to the lender
+   */
   function onFlashLoan(bytes calldata callbackData) external onlyFlashLoanCallback {
     uint256 amount = callbackData.decodeUint256(0);
     bytes calldata payload = callbackData.decodeBytes(1);
@@ -453,6 +500,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     target.functionDelegateCall(callData);
   }
 
+  /// @dev Transfers `amounts[i]` of `tokens[i]` to `recipient`
   function _transferTokens(address[] memory tokens, uint256[] memory amounts, address recipient)
     internal
   {
@@ -461,6 +509,7 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     }
   }
 
+  /// @dev Returns the loaned amount plus the fee for each token
   function _computePayAmounts(uint256[] calldata amounts, uint256[] calldata fees)
     internal
     pure

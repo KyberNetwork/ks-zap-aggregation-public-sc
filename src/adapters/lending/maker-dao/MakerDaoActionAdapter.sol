@@ -15,21 +15,20 @@ import {VatLike} from '../../../vendors/maker-dao/VatLike.sol';
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 
+/// @title MakerDaoActionAdapter
+/// @notice Lending action adapter of MakerDAO vaults
 contract MakerDaoActionAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using CommonLibrary for address;
 
+  /// @dev Fixed point unit of 27 decimals
   uint256 internal constant RAY = 1e27;
 
-  function getPosition(
-    bytes calldata lendingContext,
-    address, // collateralToken,
-    address, // debtToken,
-    address user
-  )
+  /// @inheritdoc ILendingActionAdapter
+  function getNormalizedHF(bytes calldata lendingContext, address user)
     external
     view
-    returns (uint256 collateralAmount, uint256 debtAmount)
+    returns (uint256 normalizedHF)
   {
     (GemJoinLike gemJoin,, JugLike jug,) = _decodeLendingContext(lendingContext);
 
@@ -37,11 +36,19 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     bytes32 ilk = gemJoin.ilk();
 
     (uint256 ink, uint256 art) = vat.urns(ilk, user);
-    collateralAmount = _convertFrom18(ink, gemJoin.dec());
+    if (art == 0) {
+      return type(uint256).max;
+    }
 
-    debtAmount = art * _getRate(jug, vat, ilk) / RAY;
+    // `spot` is the delayed OSM price already divided by the liquidation ratio `mat`, and Dog
+    // liquidates when `ink * spot < art * rate`. The rate is projected with the pending drip
+    (,, uint256 spot,,) = vat.ilks(ilk);
+    uint256 rate = _getRate(jug, vat, ilk);
+
+    normalizedHF = Math.mulDiv(ink * spot, 1e18, art * rate);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -51,6 +58,7 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     _supplyCollateralAndBorrow(lendingContext, collateralToken, supplyAmount, 0, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -60,6 +68,7 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     _repayAndWithdrawCollateral(lendingContext, address(0), 0, withdrawAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address, // debtToken
@@ -69,6 +78,7 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     _supplyCollateralAndBorrow(lendingContext, address(0), 0, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -78,6 +88,7 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     _repayAndWithdrawCollateral(lendingContext, debtToken, repayAmount, 0, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -91,6 +102,7 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -102,6 +114,8 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     _repayAndWithdrawCollateral(lendingContext, debtToken, repayAmount, withdrawAmount, onBehalfOf);
   }
 
+  /// @dev Joins `supplyAmount` of collateral and draws `borrowAmount` of DAI for `onBehalfOf` in
+  /// the vat
   function _supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -139,6 +153,8 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Repays DAI debt and withdraws collateral of `onBehalfOf` in the vat. `type(uint256).max`
+  /// repays or withdraws all.
   function _repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -186,6 +202,8 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Decodes the lending context into the gem join, the DAI join, the jug and the approval
+  /// flag
   // 0: [1 bit approvalFlag] [160 bits gem join address]
   // 1: [160 bits dai join address]
   // 2: [160 bits jug address]
@@ -201,18 +219,21 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     jug = JugLike(lendingContext.decodeAddress(2));
   }
 
+  /// @dev Scales `amount` from `decimals` to 18 decimals
   function _convertTo18(uint256 amount, uint256 decimals) internal pure returns (uint256) {
     unchecked {
       return amount * 10 ** (18 - decimals);
     }
   }
 
+  /// @dev Scales `amount` from 18 decimals to `decimals`
   function _convertFrom18(uint256 amount, uint256 decimals) internal pure returns (uint256) {
     unchecked {
       return amount / 10 ** (18 - decimals);
     }
   }
 
+  /// @dev Returns the stability fee rate of `ilk` as of the current timestamp
   function _getRate(JugLike jug, VatLike vat, bytes32 ilk) internal view returns (uint256 rate) {
     (, uint256 prev,,,) = vat.ilks(ilk);
     (uint256 duty, uint256 rho) = jug.ilks(ilk);
@@ -220,6 +241,7 @@ contract MakerDaoActionAdapter is ILendingActionAdapter {
     rate = _rpow(jug.base() + duty, block.timestamp - rho, RAY) * prev / RAY;
   }
 
+  /// @dev Returns `x` to the power `n` in fixed point with base `b`
   function _rpow(uint256 x, uint256 n, uint256 b) internal pure returns (uint256 z) {
     assembly {
       switch x

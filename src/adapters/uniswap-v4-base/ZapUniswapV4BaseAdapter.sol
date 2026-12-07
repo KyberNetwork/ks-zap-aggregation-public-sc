@@ -83,8 +83,8 @@ contract ZapUniswapV4BaseAdapter is
    * `ADD_LIQUIDITY`, `actionParams` is `abi.encode(ZapInOwnerParams)` and `solverData` is the
    * required `abi.encode(ZapInSolverParams)`. For `REMOVE_LIQUIDITY`, `actionParams` is
    * `abi.encode(RemoveOwnerParams)` and `solverData` is either empty, which sets the minimum
-   * amounts to zero, or `abi.encode(RemoveSolverParams)`. An invalid action byte reverts with the
-   * panic code 0x21.
+   * amounts to zero, or `abi.encode(RemoveSolverParams)`.
+   * @dev An invalid action byte reverts with the panic code 0x21.
    */
   function execute(bytes calldata ownerData, bytes calldata solverData)
     external

@@ -17,35 +17,58 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 import {IERC721} from 'openzeppelin-contracts/contracts/token/ERC721/IERC721.sol';
 import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 
+/// @title FluidActionAdapter
+/// @notice Lending action adapter of Fluid vaults
 contract FluidActionAdapter is ILendingActionAdapter {
   using CommonLibrary for address;
   using CalldataDecoder for bytes;
   using TokenHelper for address;
 
+  /// @notice Thrown when the resolver returns no liquidation price for the vault of a position
+  error FluidOraclePriceUnavailable(address vault);
+
   receive() external payable {}
 
-  function getPosition(
-    bytes calldata lendingContext,
-    address, // collateralToken
-    address, // debtToken
-    address // user
-  )
+  /// @inheritdoc ILendingActionAdapter
+  function getNormalizedHF(bytes calldata lendingContext, address)
     external
     view
-    returns (uint256 collateralAmount, uint256 debtAmount)
+    returns (uint256 normalizedHF)
   {
     (, address resolver,, uint256 nftId) = _decodeLendingContext(lendingContext);
 
     if (nftId == 0) {
-      return (0, 0);
+      return type(uint256).max;
     }
 
-    (IFluidVaultResolver.UserPosition memory userPosition,) =
-      IFluidVaultResolver(resolver).positionByNftId(nftId);
+    (
+      IFluidVaultResolver.UserPosition memory userPosition,
+      IFluidVaultResolver.VaultEntireData memory vaultData
+    ) = IFluidVaultResolver(resolver).positionByNftId(nftId);
 
-    return (userPosition.supply, userPosition.borrow);
+    if (userPosition.borrow == 0) {
+      return type(uint256).max;
+    }
+
+    // The resolver returns a zero price when the vault has no oracle or every oracle call reverts,
+    // and the vault cannot liquidate at a zero price
+    if (vaultData.configs.oraclePriceLiquidate == 0) {
+      revert FluidOraclePriceUnavailable(vaultData.vault);
+    }
+
+    // `oraclePriceLiquidate` is the debt per collateral in 1e27 and `liquidationThreshold` is in
+    // 4 decimals (9000 = 90%)
+    uint256 collateralValue =
+      Math.mulDiv(userPosition.supply, vaultData.configs.oraclePriceLiquidate, 1e27);
+    uint256 liquidationLimit =
+      Math.mulDiv(collateralValue, vaultData.configs.liquidationThreshold, 1e4);
+    // The resolver subtracts the dust debt from `borrow`, while the tick that liquidation reads
+    // includes it
+    normalizedHF =
+      Math.mulDiv(liquidationLimit, 1e18, userPosition.borrow + userPosition.dustBorrow);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -58,6 +81,7 @@ contract FluidActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -70,6 +94,7 @@ contract FluidActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address, // debtToken
@@ -80,6 +105,7 @@ contract FluidActionAdapter is ILendingActionAdapter {
     _supplyCollateralAndBorrow(vault, false, nftId, address(0), 0, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -93,6 +119,7 @@ contract FluidActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -107,6 +134,7 @@ contract FluidActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -122,6 +150,8 @@ contract FluidActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @dev Supplies and borrows in one vault operation, and transfers the position NFT to
+  /// `onBehalfOf` when it is not this contract
   function _supplyCollateralAndBorrow(
     address vault,
     bool approvalFlag,
@@ -150,6 +180,8 @@ contract FluidActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Repays and withdraws in one vault operation, and transfers the position NFT to
+  /// `onBehalfOf` when it is not this contract. `type(uint256).max` repays or withdraws all.
   function _repayAndWithdrawCollateral(
     address vault,
     address resolver,
@@ -192,6 +224,8 @@ contract FluidActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Decodes the lending context into the vault, the resolver, the approval flag and the NFT
+  /// id
   // 0: [1 bit approvalFlag] [160 bits vault or resolver address]
   // 1: [256 bits NFT ID]
   function _decodeLendingContext(bytes calldata lendingContext)

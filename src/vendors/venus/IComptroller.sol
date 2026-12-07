@@ -9,4 +9,15 @@ interface IComptroller {
   function exitMarket(address vToken) external returns (uint256);
 
   function updateDelegate(address delegate, bool allowBorrows) external;
+
+  function getAssetsIn(address account) external view returns (address[] memory);
+
+  function oracle() external view returns (address);
+
+  function getEffectiveLtvFactor(address account, address vToken, uint8 weightingStrategy)
+    external
+    view
+    returns (uint256);
+
+  function vaiController() external view returns (address);
 }

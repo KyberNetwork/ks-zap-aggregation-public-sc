@@ -21,9 +21,10 @@ contract ZapSwapAdapter is IZapSwapAdapter {
   /**
    * @inheritdoc IAHV2Callee
    * @dev `ownerData` is ignored. `solverData` is either empty, in which case nothing runs, or
-   * `abi.encode(SwapSolverParams)`. A failed swap reverts with the revert data of the swap target,
-   * or with {Errors-FailedCall} when there is none. A native swap above the native balance reverts
-   * with {Errors-InsufficientBalance}.
+   * `abi.encode(SwapSolverParams)`.
+   * @dev A failed swap reverts with the revert data of the swap target, or with
+   * {Errors-FailedCall} when there is none.
+   * @dev A native swap above the native balance reverts with {Errors-InsufficientBalance}.
    * @return Empty bytes
    */
   function execute(bytes calldata, bytes calldata solverData)

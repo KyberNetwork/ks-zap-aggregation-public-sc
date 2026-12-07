@@ -7,7 +7,6 @@ import {
 import {CommonLibrary} from '../../../libraries/CommonLibrary.sol';
 import {BoolAddress} from '../../../types/BoolAddress.sol';
 
-import {DataTypes} from '../../../vendors/aave-v3/DataTypes.sol';
 import {IPool} from '../../../vendors/aave-v3/IPool.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
@@ -22,18 +21,13 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
   using TokenHelper for address;
 
   /// @inheritdoc ILendingActionAdapter
-  function getPosition(
-    bytes calldata lendingContext,
-    address collateralToken,
-    address debtToken,
-    address user
-  ) external view returns (uint256 collateralAmount, uint256 debtAmount) {
+  function getNormalizedHF(bytes calldata lendingContext, address user)
+    external
+    view
+    returns (uint256 normalizedHF)
+  {
     (IPool pool,) = _decodeLendingContext(lendingContext);
-    DataTypes.ReserveDataLegacy memory reserveData = IPool(pool).getReserveData(collateralToken);
-    collateralAmount = reserveData.aTokenAddress.balanceOf(user);
-
-    reserveData = IPool(pool).getReserveData(debtToken);
-    debtAmount = reserveData.variableDebtTokenAddress.balanceOf(user);
+    (,,,,, normalizedHF) = pool.getUserAccountData(user);
   }
 
   /// @inheritdoc ILendingActionAdapter
@@ -108,6 +102,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(pool, collateralToken, withdrawAmount, onBehalfOf);
   }
 
+  /// @dev Supplies `collateralToken` to `pool` for `onBehalfOf`
   function _supplyCollateral(
     IPool pool,
     bool approvalFlag,
@@ -121,6 +116,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     IPool(pool).supply(collateralToken, supplyAmount, onBehalfOf, 0);
   }
 
+  /// @dev Withdraws collateral of `onBehalfOf` from `pool` to this contract
   function _withdrawCollateral(
     IPool pool,
     address collateralToken,
@@ -130,13 +126,14 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     if (onBehalfOf != address(this)) {
       address aToken = IPool(pool).getReserveAToken(collateralToken);
       withdrawAmount = Math.min(withdrawAmount, aToken.balanceOf(onBehalfOf) - 1);
-      /// The tokens withdrawn belong to onBehalfOf, which is chosen by the caller of ksExecute.
+      // The tokens withdrawn belong to onBehalfOf, which is chosen by the caller of ksExecute.
       // forge-lint: disable-next-line(arbitrary-send-erc20)
       aToken.safeTransferFrom(onBehalfOf, address(this), withdrawAmount + 1);
     }
     IPool(pool).withdraw(collateralToken, withdrawAmount, address(this));
   }
 
+  /// @dev Borrows variable rate debt of `onBehalfOf` from `pool`
   function _borrow(IPool pool, address debtToken, uint256 borrowAmount, address onBehalfOf)
     internal
   {
@@ -162,6 +159,7 @@ contract AaveV3ActionAdapter is ILendingActionAdapter {
     IPool(pool).repay(debtToken, repayAmount, 2, onBehalfOf);
   }
 
+  /// @dev Decodes the lending context into the pool and the approval flag
   // 0: [1 bit approvalFlag] [160 bits pool address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal

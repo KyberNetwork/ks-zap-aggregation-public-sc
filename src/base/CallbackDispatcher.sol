@@ -58,7 +58,7 @@ abstract contract CallbackDispatcher {
    * return data of the target
    * @dev A selector without a registered target is delegatecalled as `uniswapV3SwapCallback` when
    * that callback has a registered target, for the pools that rename the Uniswap V3 swap callback.
-   * The revert data of the target is bubbled up.
+   * @dev The revert data of the target is bubbled up.
    * @param data The calldata
    * @return The return data of the target
    */

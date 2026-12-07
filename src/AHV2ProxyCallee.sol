@@ -17,10 +17,12 @@ import {ECDSA} from 'openzeppelin-contracts/contracts/utils/cryptography/ECDSA.s
  * @notice Callee that calls or delegatecalls a list of callees in order, as a single call of an
  * order of the allowance hub
  * @dev The callees and their owner and solver data are authorized by the signature of an account
- * holding {SIGNER_ROLE}; any callee they name runs. Each callee has a `uint256` of call
- * parameters, which holds its flags in the high bits and its native value in the low 128 bits. A
- * delegatecalled callee reads the account it acts for from {ISettlementContext-msgSender} of the
- * hub. A call that this contract receives while a callee is delegatecalled, such as a callback, is
+ * holding {SIGNER_ROLE}; any callee they name runs.
+ * @dev Each callee has a `uint256` of call parameters, which holds its flags in the high bits and
+ * its native value in the low 128 bits.
+ * @dev A delegatecalled callee reads the account it acts for from
+ * {ISettlementContext-msgSender} of the hub.
+ * @dev A call that this contract receives while a callee is delegatecalled, such as a callback, is
  * delegatecalled to that callee, which must check the caller. {ERC721Holder-onERC721Received} is
  * answered by this contract and is not delegatecalled.
  */

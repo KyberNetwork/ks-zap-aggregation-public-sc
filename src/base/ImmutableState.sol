@@ -9,11 +9,17 @@ import {
 
 import {Common} from 'ks-common-sc/src/base/Common.sol';
 
+/// @title ImmutableState
+/// @notice Immutable state of the adapters: the address of the deployment, the wrapped native token
+/// and whether the chain is Arc-like
 contract ImmutableState is Common {
+  /// @dev Address of the deployment, which differs from `address(this)` in a delegatecall
   address internal immutable original;
 
+  /// @dev Wrapped native token
   IWETH internal immutable WETH;
 
+  /// @dev Whether the wrapped native token has 6 decimals
   bool internal immutable IS_ARC_CHAIN_LIKE;
 
   constructor(address _WETH) {

@@ -13,25 +13,39 @@ import {IEVault} from '../../../vendors/euler-v2/IEVault.sol';
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 
+/// @title EulerV2ActionAdapter
+/// @notice Lending action adapter of Euler V2 vaults
 contract EulerV2ActionAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using CommonLibrary for address;
 
-  function getPosition(
-    bytes calldata lendingContext,
-    address, // collateralToken,
-    address, // debtToken,
-    address user
-  )
+  /// @inheritdoc ILendingActionAdapter
+  function getNormalizedHF(bytes calldata lendingContext, address user)
     external
     view
-    returns (uint256 collateralAmount, uint256 debtAmount)
+    returns (uint256 normalizedHF)
   {
-    (IEVault collateralVault, IEVault debtVault,) = _decodeLendingContext(lendingContext);
-    collateralAmount = collateralVault.convertToAssets(collateralVault.balanceOf(user));
-    debtAmount = debtVault.debtOf(user);
+    (, IEVault debtVault,) = _decodeLendingContext(lendingContext);
+
+    // `accountLiquidity` can revert when the vault is not the controller of the account
+    if (debtVault.debtOf(user) == 0) {
+      return type(uint256).max;
+    }
+
+    (uint256 collateralValue, uint256 liabilityValue) = debtVault.accountLiquidity(user, true);
+    if (liabilityValue == 0) {
+      return type(uint256).max;
+    }
+
+    // Euler liquidates when the collateral value is less than or equal to the liability value, so
+    // equality must stay below 1e18 to remain liquidatable
+    if (collateralValue == liabilityValue) {
+      return 1e18 - 1;
+    }
+    normalizedHF = Math.mulDiv(collateralValue, 1e18, liabilityValue);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -45,6 +59,7 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -57,6 +72,7 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address, // debtToken
@@ -70,6 +86,7 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -83,6 +100,7 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -104,6 +122,7 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -119,6 +138,8 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     );
   }
 
+  /// @dev Deposits `supplyAmount` and borrows `borrowAmount` for `onBehalfOf` in one EVC batch. A
+  /// zero amount skips its step.
   function _supplyCollateralAndBorrow(
     IEVault collateralVault,
     IEVault debtVault,
@@ -189,6 +210,8 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     evc.batch(items);
   }
 
+  /// @dev Repays debt and redeems collateral of `onBehalfOf` in one EVC batch. A zero amount skips
+  /// its step, and `type(uint256).max` repays or withdraws all.
   function _repayAndWithdrawCollateral(
     IEVault collateralVault,
     IEVault debtVault,
@@ -232,7 +255,7 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
         );
       }
 
-      /// @dev If this contract is authorized, it can act on behalf of the user
+      // If this contract is authorized, it can act on behalf of the user
       bool isAuthorized = evc.isAccountOperatorAuthorized(onBehalfOf, address(this));
 
       items[batchIndex++] = IEVC.BatchItem({
@@ -246,6 +269,8 @@ contract EulerV2ActionAdapter is ILendingActionAdapter {
     evc.batch(items);
   }
 
+  /// @dev Decodes the lending context into the collateral vault, the debt vault and the approval
+  /// flag
   // 0: [1 bit approvalFlag] [160 bits collateral vault address]
   // 1: [160 bits debt vault address]
   function _decodeLendingContext(bytes calldata lendingContext)

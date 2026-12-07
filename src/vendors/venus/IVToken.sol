@@ -37,4 +37,9 @@ interface IVToken {
   function underlying() external view returns (address);
 
   function comptroller() external view returns (address);
+
+  function getAccountSnapshot(address account)
+    external
+    view
+    returns (uint256 errorCode, uint256 vTokenBalance, uint256 borrowBalance, uint256 exchangeRate);
 }

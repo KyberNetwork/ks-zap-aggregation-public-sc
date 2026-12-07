@@ -280,4 +280,15 @@ interface IEVault is IERC4626, IBorrowing, IGovernance {
   function MODULE_BALANCE_FORWARDER() external view returns (address);
   /// @notice Fetch address of the `Governance` module
   function MODULE_GOVERNANCE() external view returns (address);
+
+  /// @notice Retrieve account's total liquidity
+  /// @param account Account holding debt in this vault
+  /// @param liquidation Flag to indicate if the calculation should be performed in liquidation vs account status
+  /// check mode, where different LTV values might apply.
+  /// @return collateralValue Total risk adjusted value of all collaterals in unit of account
+  /// @return liabilityValue Value of debt in unit of account
+  function accountLiquidity(address account, bool liquidation)
+    external
+    view
+    returns (uint256 collateralValue, uint256 liabilityValue);
 }

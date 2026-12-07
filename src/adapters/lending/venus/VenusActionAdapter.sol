@@ -8,12 +8,16 @@ import {CommonLibrary} from '../../../libraries/CommonLibrary.sol';
 import {BoolAddress} from '../../../types/BoolAddress.sol';
 
 import {IComptroller} from '../../../vendors/venus/IComptroller.sol';
+import {IPriceOracle} from '../../../vendors/venus/IPriceOracle.sol';
+import {IVAIController} from '../../../vendors/venus/IVAIController.sol';
 import {IVToken} from '../../../vendors/venus/IVToken.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 
+/// @title VenusActionAdapter
+/// @notice Lending action adapter of Venus markets
 contract VenusActionAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using CommonLibrary for address;
@@ -22,20 +26,64 @@ contract VenusActionAdapter is ILendingActionAdapter {
   /// @notice Thrown when a Venus call returns a nonzero error code
   error VenusError(uint256 errorCode);
 
-  function getPosition(
-    bytes calldata lendingContext,
-    address, // collateralToken
-    address, // debtToken
-    address user
-  )
+  /// @notice Thrown when the account snapshot of a vToken returns a nonzero error code
+  error VenusAccountSnapshotFailed(address vToken);
+
+  /// @notice Thrown when the oracle returns no price for a vToken
+  error VenusPriceUnavailable(address vToken);
+
+  /// @dev The `WeightFunction` of the Comptroller that weights collateral by the liquidation
+  /// threshold
+  uint8 internal constant USE_LIQUIDATION_THRESHOLD = 1;
+
+  /// @inheritdoc ILendingActionAdapter
+  function getNormalizedHF(bytes calldata lendingContext, address user)
     external
-    returns (uint256 collateralAmount, uint256 debtAmount)
+    view
+    returns (uint256 normalizedHF)
   {
-    (IVToken vCollateralToken, IVToken vDebtToken,) = _decodeLendingContext(lendingContext);
-    collateralAmount = vCollateralToken.balanceOfUnderlying(user);
-    debtAmount = vDebtToken.borrowBalanceCurrent(user);
+    (, IVToken vDebtToken,) = _decodeLendingContext(lendingContext);
+    IComptroller comptroller = IComptroller(vDebtToken.comptroller());
+
+    // Mirrors ComptrollerLens with the liquidation threshold weighting and the spot oracle
+    IPriceOracle oracle = IPriceOracle(comptroller.oracle());
+    address[] memory assets = comptroller.getAssetsIn(user);
+
+    uint256 sumCollateral;
+    uint256 sumBorrowPlusEffects;
+    for (uint256 i; i < assets.length; ++i) {
+      (uint256 vTokenBalance, uint256 borrowBalance, uint256 exchangeRate) =
+        _getAccountSnapshot(assets[i], user);
+      if (vTokenBalance == 0 && borrowBalance == 0) {
+        continue;
+      }
+
+      // The Comptroller treats a zero price as an error rather than as a worthless asset
+      uint256 oraclePrice = oracle.getUnderlyingPrice(assets[i]);
+      if (oraclePrice == 0) {
+        revert VenusPriceUnavailable(assets[i]);
+      }
+      uint256 weightedFactor =
+        comptroller.getEffectiveLtvFactor(user, assets[i], USE_LIQUIDATION_THRESHOLD);
+
+      uint256 tokensToDenom = weightedFactor * exchangeRate / 1e18 * oraclePrice / 1e18;
+      sumCollateral += tokensToDenom * vTokenBalance / 1e18;
+      sumBorrowPlusEffects += oraclePrice * borrowBalance / 1e18;
+    }
+
+    // VAI is priced at 1e18
+    address vaiController = comptroller.vaiController();
+    if (vaiController != address(0)) {
+      sumBorrowPlusEffects += IVAIController(vaiController).getVAIRepayAmount(user);
+    }
+
+    if (sumBorrowPlusEffects == 0) {
+      return type(uint256).max;
+    }
+    normalizedHF = Math.mulDiv(sumCollateral, 1e18, sumBorrowPlusEffects);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -46,6 +94,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     _supplyCollateral(vCollateralToken, approvalFlag, collateralToken, supplyAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -56,6 +105,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(vCollateralToken, collateralToken, withdrawAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address debtToken,
@@ -66,6 +116,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     _borrow(vDebtToken, approvalFlag, debtToken, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -76,6 +127,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     _repay(vDebtToken, approvalFlag, debtToken, repayAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -90,6 +142,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     _borrow(vDebtToken, approvalFlag, debtToken, borrowAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -104,6 +157,8 @@ contract VenusActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(vCollateralToken, collateralToken, withdrawAmount, onBehalfOf);
   }
 
+  /// @dev Mints vTokens of the collateral for `onBehalfOf`, and enters the market when
+  /// `approvalFlag` is set
   function _supplyCollateral(
     IVToken vCollateralToken,
     bool approvalFlag,
@@ -159,6 +214,8 @@ contract VenusActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Borrows from `vDebtToken` for `onBehalfOf`, and enters the market when `approvalFlag` is
+  /// set
   function _borrow(
     IVToken vDebtToken,
     bool approvalFlag,
@@ -181,6 +238,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Repays the debt of `onBehalfOf` up to its current borrow balance
   function _repay(
     IVToken vDebtToken,
     bool approvalFlag,
@@ -200,6 +258,7 @@ contract VenusActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Enters the market of `vToken` for `onBehalfOf`
   function _enterMarket(IVToken vToken, address onBehalfOf) internal {
     IComptroller comptroller = IComptroller(vToken.comptroller());
 
@@ -217,6 +276,23 @@ contract VenusActionAdapter is ILendingActionAdapter {
     if (errorCode != 0) revert VenusError(errorCode);
   }
 
+  /// @dev Returns the vToken balance, the borrow balance and the exchange rate of `user` in
+  /// `vToken`, and reverts when Venus reports an error
+  function _getAccountSnapshot(address vToken, address user)
+    internal
+    view
+    returns (uint256 vTokenBalance, uint256 borrowBalance, uint256 exchangeRate)
+  {
+    uint256 errorCode;
+    (errorCode, vTokenBalance, borrowBalance, exchangeRate) =
+      IVToken(vToken).getAccountSnapshot(user);
+    if (errorCode != 0) {
+      revert VenusAccountSnapshotFailed(vToken);
+    }
+  }
+
+  /// @dev Decodes the lending context into the collateral vToken, the debt vToken and the approval
+  /// flag
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure

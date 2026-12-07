@@ -23,8 +23,9 @@ contract ZapFeeAdapter is IZapFeeAdapter {
    * @inheritdoc IAHV2Callee
    * @dev `ownerData` is `abi.encode(TokenFeeCaps[])`. `solverData` is either empty, in which case
    * no fee is taken, or `abi.encode(uint256[][] fees)`, where `fees[i][j]` is the fee of `caps[j]`
-   * of the token entry `i`. A fee with bit 255 set is a flat amount held in the other bits;
-   * otherwise it is a rate out of 1,000,000.
+   * of the token entry `i`.
+   * @dev A fee with bit 255 set is a flat amount held in the other bits; otherwise it is a rate out
+   * of 1,000,000.
    * @return The amounts transferred, as `abi.encode(uint256[][])` with one amount per cap of each
    * token entry
    */

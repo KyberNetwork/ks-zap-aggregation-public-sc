@@ -35,9 +35,9 @@ contract ZapEtherFiLiquidVaultAdapter is IZapEtherFiLiquidVaultAdapter, Immutabl
    * @inheritdoc IAHV2Callee
    * @dev `ownerData` is
    * `abi.encodePacked(LiquidityAction.ADD_LIQUIDITY, abi.encode(ZapInOwnerParams))` and
-   * `solverData` is not read. `REMOVE_LIQUIDITY` reverts with
-   * `RemoveEtherFiLiquidVaultUnsupported`, and an invalid action byte reverts with the panic code
-   * 0x21.
+   * `solverData` is not read.
+   * @dev `REMOVE_LIQUIDITY` reverts with `RemoveEtherFiLiquidVaultUnsupported`.
+   * @dev An invalid action byte reverts with the panic code 0x21.
    */
   function execute(bytes calldata ownerData, bytes calldata)
     external

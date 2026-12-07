@@ -16,8 +16,9 @@ abstract contract UnorderedNonce is IUnorderedNonce {
   }
 
   /**
-   * @dev Marks a nonce of an owner as used, and reverts when it is already used. The top 248 bits
-   * of the nonce select the word and the bottom 8 bits select the bit in the word.
+   * @dev Marks a nonce of an owner as used, and reverts when it is already used.
+   * @dev The top 248 bits of the nonce select the word and the bottom 8 bits select the bit in the
+   * word.
    * @param owner The owner of the nonce
    * @param nonce The nonce
    */

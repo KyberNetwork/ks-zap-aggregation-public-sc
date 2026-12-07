@@ -18,9 +18,10 @@ contract ZapRefundAdapter is IZapRefundAdapter {
 
   /**
    * @inheritdoc IAHV2Callee
-   * @dev `ownerData` is `abi.encode(RefundOwnerParams)`. `solverData` is ignored. A token whose
-   * amount is zero or below its minimum is not transferred, and the call does not revert. A zero
-   * recipient reverts with {ICommon-InvalidAddress}.
+   * @dev `ownerData` is `abi.encode(RefundOwnerParams)`. `solverData` is ignored.
+   * @dev A token whose amount is zero or below its minimum is not transferred, and the call does
+   * not revert.
+   * @dev A zero recipient reverts with {ICommon-InvalidAddress}.
    * @return The amounts transferred, as `abi.encode(uint256[])` with one amount per token
    */
   function execute(bytes calldata ownerData, bytes calldata)

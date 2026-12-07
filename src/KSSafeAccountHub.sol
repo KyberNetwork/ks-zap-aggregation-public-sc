@@ -41,6 +41,7 @@ contract KSSafeAccountHub is
   /// @dev Singleton of the Safe Account proxies
   address internal immutable SAFE_SINGLETON;
 
+  /// @notice Marker of the start and the end of the owner list of a Safe Account
   address public constant SENTINEL_OWNERS = address(0x1);
 
   /// @dev Allowance hub whose settlement restricts the transfers of the token
@@ -89,7 +90,8 @@ contract KSSafeAccountHub is
       ISafe.setup, (owners, 1, address(0), '', address(0), address(0), 0, payable(address(0)))
     );
 
-    // The salt holds the caller, so another account cannot take the address of the Safe Account
+    // The salt is `uint256(keccak256(abi.encode(caller, saltNonce)))`. It holds the caller, so
+    // another account cannot take the address of the Safe Account.
     uint256 salt = uint256(keccak256(abi.encode(msg.sender, saltNonce)));
     safe =
       ISafeProxyFactory(SAFE_PROXY_FACTORY).createProxyWithNonce(SAFE_SINGLETON, initializer, salt);
@@ -112,6 +114,7 @@ contract KSSafeAccountHub is
     nonReentrant
     returns (bytes memory returnData)
   {
+    // Only the flash loan adapter may call this function
     require(msg.sender == FLASH_LOAN_ADAPTER, UnauthorizedCaller(msg.sender));
 
     // A Safe Account runs once per transaction
@@ -140,7 +143,7 @@ contract KSSafeAccountHub is
     require(msg.sender == ownerOf(tokenId), UnauthorizedCaller(msg.sender));
     address safe = tokenIdToSafe[tokenId];
     // A call from the Safe Account to itself could change its owners, modules, guard or fallback
-    // handler
+    // handler, so only calls to other targets are made, and never a delegatecall
     require(to != safe, SafeSelfCall());
 
     bool success;
@@ -169,6 +172,8 @@ contract KSSafeAccountHub is
     return keccak256(abi.encode(EXECUTED_SLOT, safe));
   }
 
+  /// @dev Executes `data` as a call of the Safe Account to itself, signed by this contract as its
+  /// owner
   function _execTx(address safe, bytes memory data) internal {
     bytes memory signatures = bytes.concat(abi.encode(address(this), 0), bytes1(0x01));
 

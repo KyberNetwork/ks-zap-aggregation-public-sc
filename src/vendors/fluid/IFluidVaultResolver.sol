@@ -2,6 +2,7 @@
 pragma solidity ^0.8.0;
 
 import {IFluidVault} from './IFluidVault.sol';
+import {IFluidVaultT1} from './IFluidVaultT1.sol';
 
 interface IFluidVaultResolver {
   struct UserPosition {
@@ -19,8 +20,25 @@ interface IFluidVaultResolver {
     uint256 dustBorrow;
   }
 
+  struct Configs {
+    uint16 supplyRateMagnifier;
+    uint16 borrowRateMagnifier;
+    uint16 collateralFactor;
+    uint16 liquidationThreshold;
+    uint16 liquidationMaxLimit;
+    uint16 withdrawalGap;
+    uint16 liquidationPenalty;
+    uint16 borrowFee;
+    address oracle;
+    uint256 oraclePriceOperate;
+    uint256 oraclePriceLiquidate;
+    address rebalancer;
+  }
+
   struct VaultEntireData {
     address vault;
+    IFluidVaultT1.ConstantViews constantVariables;
+    Configs configs;
     // skip the rest of vault entire data
   }
 

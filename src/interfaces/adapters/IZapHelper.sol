@@ -34,6 +34,8 @@ interface IZapHelper {
   /**
    * @notice Swaps the given amounts of the pool tokens on the pool towards the ratio of the
    * position
+   * @dev The adapter delegatecalls it, so it runs in the context of the adapter and uses its
+   * balances.
    * @dev The amounts in `additionalData` are used instead of the balances.
    * @param ownerData ABI-encoded owner parameters of the zap in, as the adapter received them
    * @param solverData ABI-encoded solver parameters of the zap in, as the adapter received them

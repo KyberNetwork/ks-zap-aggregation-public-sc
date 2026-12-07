@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
+/// @notice Boolean values packed one bit each, the first value in the lowest bit
 type PackedBits is uint256;
 
 using PackedBitsLibrary for PackedBits global;
@@ -15,7 +16,8 @@ function toPackedBits(bool[] memory bits) pure returns (PackedBits) {
   return PackedBits.wrap(packed);
 }
 
-/// @notice Contains functions for processing PackedBits
+/// @title PackedBitsLibrary
+/// @notice Accessors of {PackedBits}
 library PackedBitsLibrary {
   /// @notice Returns the bit at the given index
   function at(PackedBits self, uint256 index) internal pure returns (bool bit) {

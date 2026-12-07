@@ -21,12 +21,15 @@ import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 /// flash loan of the flash loan adapter, which delegatecalls it as the target of the loan. The Safe
 /// delegatecalls `modifyLeverage` from a call of KSSafeAccountHub.
 /// @dev The owner limits are checked on the amounts of the lending call before it is made, and they
-/// bound the effect of the solver data on the position. The amount borrowed on an increase and the
-/// amount withdrawn on a decrease is the amount that the flash loan adapter lacks to repay the
-/// loan. The lending call uses the whole balance of the Safe of the collateral token on an
-/// increase, and of the debt token on a decrease, minus 1 wei. The swap target runs as the flash
-/// loan adapter, so a call that it makes to KSSafeAccountHub makes the later call of
-/// {receiveFlashLoan} to it revert with `SafeAlreadyExecuted`.
+/// bound the effect of the solver data on the position. After the call, the normalized health
+/// factor of the position must be within the range of the owner.
+/// @dev The amount borrowed on an increase and the amount withdrawn on a decrease is the amount
+/// that the flash loan adapter lacks to repay the loan.
+/// @dev The lending call uses the whole balance of the Safe of the collateral token on an
+/// increase, and of the debt token on a decrease, minus 1 wei.
+/// @dev The swap target runs as the flash loan adapter, so a call that it makes to
+/// KSSafeAccountHub makes the later call of {receiveFlashLoan} to it revert with
+/// `SafeAlreadyExecuted`.
 contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
   using TokenHelper for address;
   using CommonLibrary for *;
@@ -92,8 +95,8 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
       _swapLoan(loanToken, swap);
     }
 
-    // 2. Call KSSafeAccountHub, whose Safe delegatecalls `modifyLeverage` of the deployed adapter and
-    // transfers back the amount that the loan token balance lacks to repay the loan. In this
+    // 2. Call KSSafeAccountHub, whose Safe delegatecalls `modifyLeverage` of the deployed adapter
+    // and transfers back the amount that the loan token balance lacks to repay the loan. In this
     // context `address(this)` is the flash loan adapter, so the target is `original`.
     uint256 loanBalance = loanToken.selfBalance();
     uint256 remaining = Math.saturatingSub(owed, loanBalance);
@@ -160,8 +163,8 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
 
   /// @dev Supplies the collateral balance and borrows the debt token for `amount` of the loan
   /// token, after checking the amounts against `minCollateralDeposit` and `maxDebtBorrow`, then
-  /// transfers `amount` to the flash loan adapter. The loan token is the debt token or its native or
-  /// wrapped form.
+  /// transfers `amount` to the flash loan adapter. The loan token is the debt token or its native
+  /// or wrapped form.
   function _increaseLeverage(
     address loanToken,
     uint256 amount,
@@ -195,16 +198,19 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
       )
     );
     params.lendingAdapter.functionDelegateCall(actionCallData);
+    _checkNormalizedHF(
+      params.lendingAdapter, params.lendingContext, params.minNormalizedHF, params.maxNormalizedHF
+    );
 
     // The borrowed debt token is converted to the loan token that repays the flash loan
     if (debtToken != loanToken) _convertBalanceTo(loanToken);
     loanToken.safeTransfer(FLASH_LOAN_ADAPTER, amount);
   }
 
-  /// @dev Repays the debt balance and withdraws the collateral token for `amount` of the loan token,
-  /// after checking the amounts against `minDebtRepay` and `maxCollateralWithdraw`, then transfers
-  /// `amount` to the flash loan adapter. The loan token is the collateral token or its native or
-  /// wrapped form.
+  /// @dev Repays the debt balance and withdraws the collateral token for `amount` of the loan
+  /// token, after checking the amounts against `minDebtRepay` and `maxCollateralWithdraw`, then
+  /// transfers `amount` to the flash loan adapter. The loan token is the collateral token or its
+  /// native or wrapped form.
   function _decreaseLeverage(
     address loanToken,
     uint256 amount,
@@ -245,6 +251,9 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
       )
     );
     params.lendingAdapter.functionDelegateCall(actionCallData);
+    _checkNormalizedHF(
+      params.lendingAdapter, params.lendingContext, params.minNormalizedHF, params.maxNormalizedHF
+    );
 
     // The withdrawn collateral token is converted to the loan token that repays the flash loan
     if (collateralToken != loanToken) _convertBalanceTo(loanToken);
@@ -253,6 +262,25 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
     // The remaining balance returns to the form of the collateral token, so the sweep of the
     // collateral token transfers it to the owner
     if (collateralToken != loanToken) _convertBalanceTo(collateralToken);
+  }
+
+  /// @dev Reverts unless the normalized health factor of the position of the Safe, read from
+  /// `lendingAdapter` after the lending call, is within [`minNormalizedHF`, `maxNormalizedHF`].
+  /// The full range of 0 to the maximum uint256 skips the read.
+  function _checkNormalizedHF(
+    address lendingAdapter,
+    bytes calldata lendingContext,
+    uint256 minNormalizedHF,
+    uint256 maxNormalizedHF
+  ) internal view {
+    if (minNormalizedHF == 0 && maxNormalizedHF == type(uint256).max) return;
+
+    uint256 normalizedHF =
+      ILendingActionAdapter(lendingAdapter).getNormalizedHF(lendingContext, address(this));
+    require(
+      normalizedHF >= minNormalizedHF && normalizedHF <= maxNormalizedHF,
+      LeverageNormalizedHFOutOfRange(normalizedHF, minNormalizedHF, maxNormalizedHF)
+    );
   }
 
   /// @dev Returns `amount` of `loanToken` in units of `lendingToken`, which must be the same token

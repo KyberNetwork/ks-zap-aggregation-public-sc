@@ -13,31 +13,41 @@ import {IController} from '../../../vendors/llama-lend/IController.sol';
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 
+/// @title LLamaLendActionAdapter
+/// @notice Lending action adapter of Llama Lend controllers
 contract LLamaLendActionAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using CommonLibrary for *;
 
+  /// @dev Bit offset of the approval flag in the first word of the lending context
   uint256 internal constant APPROVAL_FLAG_OFFSET = 160;
+  /// @dev Bit offset of the mint flag in the first word of the lending context
   uint256 internal constant MINT_FLAG_OFFSET = 161;
+  /// @dev Bit offset of the number of bands in the first word of the lending context
   uint256 internal constant N_BANDS_OFFSET = 162;
 
-  function getPosition(
-    bytes calldata lendingContext,
-    address, // collateralToken
-    address, // debtToken
-    address user
-  )
+  /// @inheritdoc ILendingActionAdapter
+  function getNormalizedHF(bytes calldata lendingContext, address user)
     external
     view
-    returns (uint256 collateralAmount, uint256 debtAmount)
+    returns (uint256 normalizedHF)
   {
     (IController controller,,,) = _decodeLendingContext(lendingContext);
 
-    uint256[4] memory userState = IController(controller).user_state(user);
-    collateralAmount = userState[0];
-    debtAmount = userState[2];
+    if (!controller.loan_exists(user)) {
+      return type(uint256).max;
+    }
+
+    // The full health is what liquidation uses. crvUSD liquidates at health below 0, while the
+    // soft liquidation in the AMM starts earlier
+    int256 health = controller.health(user, true);
+    if (health <= -1e18) {
+      return 0;
+    }
+    normalizedHF = uint256(1e18 + health);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -52,6 +62,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     controller.add_collateral(supplyAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function withdrawCollateral(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -66,6 +77,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(controller, mintFlag, withdrawAmount);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function borrow(
     bytes calldata lendingContext,
     address, // debtToken
@@ -79,6 +91,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     _supplyCollateralAndBorrow(lendingContext, address(0), 0, borrowAmount);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repay(
     bytes calldata lendingContext,
     address debtToken,
@@ -90,6 +103,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     _repay(controller, approvalFlag, mintFlag, debtToken, repayAmount, onBehalfOf);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -105,6 +119,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     _supplyCollateralAndBorrow(lendingContext, collateralToken, supplyAmount, borrowAmount);
   }
 
+  /// @inheritdoc ILendingActionAdapter
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -123,6 +138,8 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(controller, mintFlag, withdrawAmount);
   }
 
+  /// @dev Creates a loan when `nBands` of the lending context is not zero, and borrows more
+  /// otherwise
   function _supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -144,6 +161,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Repays debt of `onBehalfOf` to `controller`
   function _repay(
     IController controller,
     bool approvalFlag,
@@ -163,6 +181,7 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Removes collateral from `controller` when this contract has debt
   function _withdrawCollateral(IController controller, bool mintFlag, uint256 withdrawAmount)
     internal
   {
@@ -175,6 +194,8 @@ contract LLamaLendActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Decodes the lending context into the controller, the approval flag, the mint flag and the
+  /// number of bands
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure

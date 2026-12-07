@@ -34,8 +34,8 @@ interface IKSSafeAccountHub is IERC721Permit_v4, IUnorderedNonce, IERC721 {
   /**
    * @notice Makes the Safe Account delegatecall `target` with `data` as a module transaction of
    * this contract, then transfers its token
-   * @dev Only the flash loan adapter may call it. It is refused while it is executing, for a Safe
-   * Account it already ran for in the transaction, and when this contract does not hold the token.
+   * @dev It is refused while it is executing, for a Safe Account it already ran for in the
+   * transaction, and when this contract does not hold the token.
    * @param safe The Safe Account
    * @param target The contract the Safe Account delegatecalls
    * @param data The calldata of the delegatecall
@@ -49,9 +49,8 @@ interface IKSSafeAccountHub is IERC721Permit_v4, IUnorderedNonce, IERC721 {
   /**
    * @notice Makes the Safe Account of `tokenId` call `to`, as a module transaction of this
    * contract
-   * @dev Only the holder of the token may call it, so no caller passes while this contract holds
-   * the token. It is call only and refuses `to` equal to the Safe Account, because a call from
-   * the Safe Account to itself could change its owners, modules, guard or fallback handler.
+   * @dev No caller passes while this contract holds the token.
+   * @dev It refuses `to` equal to the Safe Account.
    * @param tokenId The token of the Safe Account
    * @param to The target of the call
    * @param value The native amount that the Safe Account sends, from its own balance
@@ -68,9 +67,8 @@ interface IKSSafeAccountHub is IERC721Permit_v4, IUnorderedNonce, IERC721 {
   /**
    * @notice Register a Safe Account
    * @param owner The receiver of the token of the Safe Account
-   * @param saltNonce A nonce of the caller. The Safe proxy factory receives
-   * `uint256(keccak256(abi.encode(caller, saltNonce)))` as its nonce, so the address of the Safe
-   * Account depends on the caller and `saltNonce`.
+   * @param saltNonce A nonce of the caller, which sets the address of the Safe Account together
+   * with the caller
    * @return safe The address of the Safe Account
    */
   function createSafe(address owner, uint256 saltNonce) external returns (address safe);

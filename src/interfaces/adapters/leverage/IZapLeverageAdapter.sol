@@ -36,6 +36,12 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
     uint256 collateralAmount, uint256 maxCollateralWithdraw
   );
 
+  /// @notice Thrown when the normalized health factor of the position after the lending call is
+  /// outside the range of the owner
+  error LeverageNormalizedHFOutOfRange(
+    uint256 normalizedHF, uint256 minNormalizedHF, uint256 maxNormalizedHF
+  );
+
   /// @notice The list of leverage action types
   enum ActionType {
     /// Increases the leverage: supplies the collateral and borrows the debt to repay the flash loan
@@ -52,6 +58,9 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
    * @param debtToken The debt token borrowed, the loan token or its native or wrapped form
    * @param minCollateralDeposit The minimum amount of `collateralToken` supplied
    * @param maxDebtBorrow The maximum amount of `debtToken` borrowed
+   * @param minNormalizedHF The minimum normalized health factor of the position after the increase
+   * @param maxNormalizedHF The maximum normalized health factor of the position after the increase.
+   * With 0 as the minimum and the maximum uint256 as the maximum, the health factor is not read.
    */
   struct IncreaseLeverageParams {
     address lendingAdapter;
@@ -60,6 +69,8 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
     address debtToken;
     uint256 minCollateralDeposit;
     uint256 maxDebtBorrow;
+    uint256 minNormalizedHF;
+    uint256 maxNormalizedHF;
   }
 
   /**
@@ -79,6 +90,10 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
    * @param minSweepAmounts The minimum amounts of `collateralToken` (value0) and `debtToken`
    * (value1) transferred to the owner after the decrease. A balance less 1 wei that is zero or below
    * its minimum stays in the Safe Account.
+   * @param minNormalizedHF The minimum normalized health factor of the position after the decrease
+   * @param maxNormalizedHF The maximum normalized health factor of the position after the decrease.
+   * A position without debt has the maximum uint256, which a full decrease reaches. With 0 as the
+   * minimum and the maximum uint256 as the maximum, the health factor is not read.
    */
   struct DecreaseLeverageParams {
     address lendingAdapter;
@@ -89,6 +104,8 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
     uint256 minDebtRepay;
     uint256 maxCollateralWithdraw;
     PackedU128 minSweepAmounts;
+    uint256 minNormalizedHF;
+    uint256 maxNormalizedHF;
   }
 
   /**

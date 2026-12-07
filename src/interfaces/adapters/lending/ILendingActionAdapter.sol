@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
+/// @title ILendingActionAdapter
+/// @notice Interface of the lending action adapters
 interface ILendingActionAdapter {
   /// @notice Thrown when supply collateral on behalf user is not supported
   error SupplyCollateralOnBehalfOfNotSupported();
@@ -15,20 +17,17 @@ interface ILendingActionAdapter {
   error RepayOnBehalfOfNotSupported();
 
   /**
-   * @notice Get the position of the user
+   * @notice Returns the health factor of a position, normalized across lending protocols
+   * @dev The value is the liquidation-weighted collateral value divided by the debt value, in WAD.
+   * The position can be liquidated when it is below 1e18. The maximum uint256 means no debt.
    * @param lendingContext The encoded lending info
-   * @param collateralToken The collateral token
-   * @param debtToken The debt token
-   * @param user The user address
-   * @return collateralAmount The collateral amount
-   * @return debtAmount The debt amount
+   * @param user The owner of the position
+   * @return normalizedHF The normalized health factor
    */
-  function getPosition(
-    bytes calldata lendingContext,
-    address collateralToken,
-    address debtToken,
-    address user
-  ) external returns (uint256 collateralAmount, uint256 debtAmount);
+  function getNormalizedHF(bytes calldata lendingContext, address user)
+    external
+    view
+    returns (uint256 normalizedHF);
 
   /**
    * @notice Supply collateral to the lending pool

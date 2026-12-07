@@ -22,20 +22,13 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
   using TokenHelper for address;
 
   /// @inheritdoc ILendingActionAdapter
-  function getPosition(
-    bytes calldata lendingContext,
-    address, // collateralToken
-    address, // debtToken
-    address user
-  )
+  function getNormalizedHF(bytes calldata lendingContext, address user)
     external
     view
-    returns (uint256 collateralAmount, uint256 debtAmount)
+    returns (uint256 normalizedHF)
   {
-    (ISpoke spoke,,, uint256 colReserveId, uint256 debtReserveId,) =
-      _decodeLendingContext(lendingContext);
-    collateralAmount = spoke.getUserSuppliedAssets(colReserveId, user);
-    debtAmount = spoke.getUserTotalDebt(debtReserveId, user);
+    (ISpoke spoke,,,,,) = _decodeLendingContext(lendingContext);
+    normalizedHF = spoke.getUserAccountData(user).healthFactor;
   }
 
   /// @inheritdoc ILendingActionAdapter
@@ -157,6 +150,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     _withdrawCollateral(spoke, takerPositionManager, colReserveId, withdrawAmount, onBehalfOf);
   }
 
+  /// @dev Supplies collateral to `spoke`, through the giver position manager for another user
   function _supplyCollateral(
     ISpoke spoke,
     IGiverPositionManager giverPositionManager,
@@ -180,6 +174,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Withdraws collateral from `spoke`, through the taker position manager for another user
   function _withdrawCollateral(
     ISpoke spoke,
     ITakerPositionManager takerPositionManager,
@@ -196,6 +191,7 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Borrows from `spoke`, through the taker position manager for another user
   function _borrow(
     ISpoke spoke,
     ITakerPositionManager takerPositionManager,
@@ -238,6 +234,8 @@ contract AaveV4ActionAdapter is ILendingActionAdapter {
     }
   }
 
+  /// @dev Decodes the lending context into the spoke, the position managers, the reserve ids and
+  /// the approval flag
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure
