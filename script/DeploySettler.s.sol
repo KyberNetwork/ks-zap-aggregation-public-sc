@@ -5,7 +5,7 @@ import 'script/Base.s.sol';
 import 'src/KSZapSettlerV3.sol';
 
 contract DeployKSZapSettlerV3Script is BaseZapAggScript {
-  string salt = '260717';
+  string salt = '261209';
 
   /**
    * @dev Deploys KSZapSettlerV3 contract to specified chains
