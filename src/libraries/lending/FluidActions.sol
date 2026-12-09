@@ -110,11 +110,15 @@ library FluidActions {
       ? type(uint256).max
       : Math.min(repayAmount, userPosition.borrow);
 
-    if (repayAmount == type(uint256).max && !debtToken.isNative()) {
-      // -type(int256).max
+    uint256 nativeValue;
+    if (repayAmount == type(uint256).max) {
+      // -type(int256).max repays all. For a native debt, the value is the balance of this
+      // contract, because the vault works out the debt to take. The vault sends the remainder back.
+      if (debtToken.isNative()) nativeValue = address(this).balance;
       repayAmount = 1 << 255;
     } else {
       repayAmount = Math.min(repayAmount, userPosition.borrow);
+      if (debtToken.isNative()) nativeValue = repayAmount;
     }
 
     if (withdrawAmount == type(uint256).max) {
@@ -126,7 +130,7 @@ library FluidActions {
 
     approvalMode.approve(debtToken, vault, approvalAmount);
     unchecked {
-      (nftId,,) = IFluidVaultT1(vault).operate{value: debtToken.isNative() ? repayAmount : 0}(
+      (nftId,,) = IFluidVaultT1(vault).operate{value: nativeValue}(
         nftId, -int256(withdrawAmount), -int256(repayAmount), address(0)
       );
     }
