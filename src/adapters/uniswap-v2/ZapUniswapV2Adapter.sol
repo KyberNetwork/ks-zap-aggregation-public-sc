@@ -19,8 +19,9 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
  * @title ZapUniswapV2Adapter
  * @notice Adds liquidity to a Uniswap V2 pair with the token balances of the account that
  * delegatecalls it, or removes liquidity tokens that account holds
- * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances are those of the proxy. The
- * callbacks of an optimizer pool are delegatecalled to the targets that the optimizer registers.
+ * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances are those of the proxy.
+ * @dev The callbacks of an optimizer pool are delegatecalled to the targets that the optimizer
+ * registers.
  */
 contract ZapUniswapV2Adapter is
   IZapUniswapV2Adapter,

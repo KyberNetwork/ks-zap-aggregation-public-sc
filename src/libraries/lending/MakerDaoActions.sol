@@ -16,8 +16,8 @@ library MakerDaoActions {
   /// @dev Fixed point unit of 27 decimals
   uint256 internal constant RAY = 1e27;
 
-  /// @dev Returns the normalized health factor of the vault of `user` in 1e18, and the maximum when the vault
-  /// has no debt
+  /// @dev Returns the normalized health factor of the vault of `user` in 1e18. Returns the maximum
+  /// when the vault has no debt.
   function getNormalizedHF(GemJoinLike gemJoin, JugLike jug, address user)
     internal
     view

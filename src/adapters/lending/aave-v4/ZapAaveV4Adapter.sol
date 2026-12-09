@@ -169,8 +169,7 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into the spoke, the position managers, the reserve ids, the
-  /// approval mode and the setup flag
+  /// @dev Decodes the lending context
   // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits spoke address]
   // 1: [160 bits giver position manager address]
   // 2: [160 bits taker position manager address]

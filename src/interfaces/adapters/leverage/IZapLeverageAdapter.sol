@@ -88,8 +88,8 @@ interface IZapLeverageAdapter is IFlashLoanReceiver {
    * loan. Without `withdrawFull` that is the amount withdrawn. With `withdrawFull` the whole
    * collateral is withdrawn and the rest is swept.
    * @param minSweepAmounts The minimum amounts of `collateralToken` (value0) and `debtToken`
-   * (value1) transferred to the owner after the decrease. A balance less 1 wei that is zero or below
-   * its minimum stays in the Safe Account.
+   * (value1) transferred to the owner after the decrease. A balance less 1 wei that is zero or
+   * below its minimum stays in the Safe Account.
    * @param minNormalizedHF The minimum normalized health factor of the position after the decrease
    * @param maxNormalizedHF The maximum normalized health factor of the position after the decrease.
    * A position without debt has the maximum uint256, which a full decrease reaches. With 0 as the

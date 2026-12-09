@@ -11,8 +11,8 @@ import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 /// @title CompoundV3Actions
 /// @notice Lending operations of Compound V3 on decoded parameters
 library CompoundV3Actions {
-  /// @dev Returns the normalized health factor of `user` in the market `pool`, as the liquidation collateral
-  /// value over the debt value
+  /// @dev Returns the normalized health factor of `user` in the market `pool`, as the liquidation
+  /// collateral value over the debt value. Returns the maximum when `user` has no debt.
   function getNormalizedHF(address pool, address user)
     internal
     view

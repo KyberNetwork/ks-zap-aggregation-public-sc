@@ -17,11 +17,11 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 contract ZapLlamaLendAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
 
-  /// @dev Bit offset of the approval mode (2 bits) in the first word of the lending context
+  /// @dev Bit offset of the approval mode in the first word of the lending context
   uint256 internal constant APPROVAL_MODE_OFFSET = 160;
-  /// @dev Bit offset of the mint flag (1 bit) in the first word of the lending context
+  /// @dev Bit offset of the mint flag in the first word of the lending context
   uint256 internal constant MINT_FLAG_OFFSET = 162;
-  /// @dev Bit offset of the number of bands in the first word of the lending context
+  /// @dev Bit offset of nBands in the first word of the lending context
   uint256 internal constant N_BANDS_OFFSET = 163;
 
   /// @inheritdoc ILendingActionAdapter
@@ -47,7 +47,10 @@ contract ZapLlamaLendAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if onBehalfOf is not this adapter.
+   */
   function withdrawCollateral(
     bytes calldata lendingContext,
     address, // collateralToken
@@ -60,7 +63,10 @@ contract ZapLlamaLendAdapter is ILendingActionAdapter {
     LlamaLendActions.withdrawCollateral(controller, mintFlag, withdrawAmount);
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if onBehalfOf is not this adapter.
+   */
   function borrow(
     bytes calldata lendingContext,
     address, // debtToken
@@ -88,7 +94,10 @@ contract ZapLlamaLendAdapter is ILendingActionAdapter {
     LlamaLendActions.repay(controller, approvalMode, mintFlag, debtToken, repayAmount, onBehalfOf);
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if onBehalfOf is not this adapter.
+   */
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -106,7 +115,10 @@ contract ZapLlamaLendAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if onBehalfOf is not this adapter.
+   */
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -124,9 +136,8 @@ contract ZapLlamaLendAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into the controller, the approval mode, the mint flag and the
-  /// number of bands
-  // 0: [93 bits number of bands] [1 bit mintFlag] [2 bits approvalMode] [160 bits controller address]
+  /// @dev Decodes the lending context
+  // 0: [93 bits nBands] [1 bit mintFlag] [2 bits approvalMode] [160 bits controller address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure

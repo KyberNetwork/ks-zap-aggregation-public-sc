@@ -19,7 +19,7 @@ contract ZapGammaAdapter is ZapALMVaultAdapter {
   constructor(address _WETH) ZapALMVaultAdapter(_WETH) {}
 
   /// @dev Deposits the amounts in `state` through the UniProxy, which mints the shares to the
-  /// recipient; the deposited amounts are the balance decreases of the deposit
+  /// recipient. The deposited amounts are the balance decreases of the deposit
   function _deposit(ZapInOwnerParams calldata params, ZapInState memory state)
     internal
     override

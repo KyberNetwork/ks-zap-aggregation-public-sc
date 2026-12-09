@@ -14,10 +14,10 @@ interface IZapUniswapV3Helper is IZapHelper {
    * @param originalAmount1 The amount of token1 before the swap
    * @param usedOffchainData Whether the off-chain data was used
    * @param liquidityToAdd The liquidity that the balances after the swap give at the pool price
-   * @param amount0AfterSwap The balance of token0 after the swap,
-   * which the adapter passes to the position manager as the desired amount
-   * @param amount1AfterSwap The balance of token1 after the swap,
-   * which the adapter passes to the position manager as the desired amount
+   * @param amount0AfterSwap The balance of token0 after the swap, which the adapter passes to
+   * the position manager as the desired amount
+   * @param amount1AfterSwap The balance of token1 after the swap, which the adapter passes to
+   * the position manager as the desired amount
    */
   event PoolSwap(
     uint256 originalAmount0,
@@ -72,10 +72,10 @@ interface IZapUniswapV3Helper is IZapHelper {
    * @notice The result of the pool swap of a Uniswap V3 zap
    * @param usedOffchainData Whether the off-chain data was used
    * @param liquidityToAdd The liquidity that the balances after the swap give at the pool price
-   * @param amount0AfterSwap The balance of token0 after the swap,
-   * which the adapter passes to the position manager as the desired amount
-   * @param amount1AfterSwap The balance of token1 after the swap,
-   * which the adapter passes to the position manager as the desired amount
+   * @param amount0AfterSwap The balance of token0 after the swap, which the adapter passes to
+   * the position manager as the desired amount
+   * @param amount1AfterSwap The balance of token1 after the swap, which the adapter passes to
+   * the position manager as the desired amount
    */
   struct PoolSwapResult {
     bool usedOffchainData;

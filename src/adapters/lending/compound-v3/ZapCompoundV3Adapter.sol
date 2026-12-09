@@ -104,7 +104,7 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into the pool and the approval mode
+  /// @dev Decodes the lending context
   // 0: [94 bits unused] [2 bits approvalMode] [160 bits pool address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal

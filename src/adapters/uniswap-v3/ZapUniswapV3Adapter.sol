@@ -23,7 +23,8 @@ import {IERC721} from 'openzeppelin-contracts/contracts/token/ERC721/IERC721.sol
  * @notice Adds liquidity to a Uniswap V3 position with the token balances of the account that
  * delegatecalls it, or removes liquidity from a position that account holds
  * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances and the positions are those of
- * the proxy. The callbacks of the pools are delegatecalled to the targets that the helper and the
+ * the proxy.
+ * @dev The callbacks of the pools are delegatecalled to the targets that the helper and the
  * optimizers register.
  */
 contract ZapUniswapV3Adapter is

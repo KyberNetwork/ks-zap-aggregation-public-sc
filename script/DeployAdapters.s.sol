@@ -18,13 +18,12 @@ contract DeployAdaptersScript is BaseZapAggScript {
    *   '[ZapUniswapV3Adapter,ZapFeeAdapter]' \
    *   --sender <deployer> \
    *   --broadcast
-   *
-   * Without `--broadcast` the run is a dry run that writes no file.
-   *
-   * The leverage adapters refer to each other through their CREATE3 addresses, so KSSafeAccountHub,
-   * ZapLeverageAdapter and FlashLoanAdapter are deployed in one run or with the same deployer and
-   * salt. FlashLoanAdapter reads `proxy-callee`, and KSSafeAccountHub reads `allowance-hub-v2`,
-   * `safe-proxy-factory` and `safe-singleton` from the config of the chain.
+   * @dev Without `--broadcast` the run is a dry run that writes no file.
+   * @dev The leverage adapters refer to each other through their CREATE3 addresses. Deploy
+   * KSSafeAccountHub, ZapLeverageAdapter and FlashLoanAdapter in one run or with the same deployer
+   * and salt.
+   * @dev FlashLoanAdapter reads `proxy-callee` from the config of the chain. KSSafeAccountHub reads
+   * `allowance-hub-v2`, `safe-proxy-factory` and `safe-singleton` from it.
    * @param chainIds Chain ids to deploy to
    * @param adapterNames Contract names of the adapters to deploy
    */

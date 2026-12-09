@@ -34,7 +34,10 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     normalizedHF = VenusActions.getNormalizedHF(vDebtToken, user);
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if the collateral is native and onBehalfOf is not this adapter.
+   */
   function supplyCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -50,7 +53,10 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if the collateral is native and onBehalfOf is not this adapter.
+   */
   function withdrawCollateral(
     bytes calldata lendingContext,
     address collateralToken,
@@ -63,7 +69,10 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     VenusActions.withdrawCollateral(vCollateralToken, withdrawAmount, onBehalfOf);
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if the debt token is native and onBehalfOf is not this adapter.
+   */
   function borrow(
     bytes calldata lendingContext,
     address debtToken,
@@ -87,7 +96,10 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     VenusActions.repay(vDebtToken, approvalMode, debtToken, repayAmount, onBehalfOf);
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if the collateral or the debt token is native and onBehalfOf is not this adapter.
+   */
   function supplyCollateralAndBorrow(
     bytes calldata lendingContext,
     address collateralToken,
@@ -113,7 +125,10 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @inheritdoc ILendingActionAdapter
+  /**
+   * @inheritdoc ILendingActionAdapter
+   * @dev Reverts if the collateral is native and onBehalfOf is not this adapter.
+   */
   function repayAndWithdrawCollateral(
     bytes calldata lendingContext,
     address debtToken,
@@ -131,8 +146,7 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Reverts when a native collateral is supplied on behalf of another account, since Venus
-  /// mints native vTokens for the caller only
+  /// @dev Reverts if the collateral is native and onBehalfOf is not this adapter
   function _checkSupplyCollateralOnBehalfOf(address collateralToken, address onBehalfOf)
     internal
     view
@@ -142,7 +156,7 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     }
   }
 
-  /// @dev Reverts when a native collateral is withdrawn on behalf of another account
+  /// @dev Reverts if the collateral is native and onBehalfOf is not this adapter
   function _checkWithdrawCollateralOnBehalfOf(address collateralToken, address onBehalfOf)
     internal
     view
@@ -152,17 +166,16 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     }
   }
 
-  /// @dev Reverts when a native debt token is borrowed on behalf of another account
+  /// @dev Reverts if the debt token is native and onBehalfOf is not this adapter
   function _checkBorrowOnBehalfOf(address debtToken, address onBehalfOf) internal view {
     if (onBehalfOf != address(this) && debtToken.isNative()) {
       revert BorrowOnBehalfOfNotSupported();
     }
   }
 
-  /// @dev Decodes the lending context into the collateral vToken, the debt vToken, the approval
-  /// mode and the setup flag
-  // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits collateral vToken address]
-  // 1: [160 bits debt vToken address]
+  /// @dev Decodes the lending context
+  // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits vCollateralToken address]
+  // 1: [160 bits vDebtToken address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure

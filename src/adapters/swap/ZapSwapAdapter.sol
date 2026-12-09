@@ -96,8 +96,8 @@ contract ZapSwapAdapter is IZapSwapAdapter {
         scaledData = tokenParams.swapData[i];
       }
 
-      // A native input sends the scaled amount as the value of the call; an ERC20 input sends no
-      // native value
+      // A native input sends the scaled amount as the value of the call. An ERC20 input sends no
+      // native value.
       if (nativeInput) {
         // forge-lint: disable-next-line(arbitrary-send-eth)
         swapTarget.functionCallWithValue(scaledData, scaledAmount);

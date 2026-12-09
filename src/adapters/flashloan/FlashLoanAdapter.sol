@@ -521,5 +521,6 @@ contract FlashLoanAdapter is IFlashLoanAdapter, ImmutableState {
     }
   }
 
+  /// @dev Accepts native balance
   receive() external payable {}
 }

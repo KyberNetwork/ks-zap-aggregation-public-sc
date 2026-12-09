@@ -20,7 +20,7 @@ interface IFlashLoanAdapter is IAHV2Callee, ICommon {
   /// loan
   error UnauthorizedCallbackCaller(address caller);
 
-  /// @notice Thrown when the lender did not call back during the flash loan
+  /// @notice Thrown when the lender does not call back during the flash loan
   error FlashLoanNotCalledBack();
 
   /// @notice The list of flash loan sources

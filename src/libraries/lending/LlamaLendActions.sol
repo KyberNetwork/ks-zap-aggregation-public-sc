@@ -8,8 +8,8 @@ import {IController} from '../../vendors/llama-lend/IController.sol';
 /// @title LlamaLendActions
 /// @notice Lending operations of Llama Lend controllers on decoded parameters
 library LlamaLendActions {
-  /// @dev Returns the full health of `user` in 1e18 plus 1e18, and the maximum when `user` has no
-  /// loan
+  /// @dev Returns the normalized health factor of `user` as 1e18 plus the full health of `user`.
+  /// Returns the maximum when `user` has no loan.
   function getNormalizedHF(IController controller, address user)
     internal
     view
@@ -19,8 +19,8 @@ library LlamaLendActions {
       return type(uint256).max;
     }
 
-    // The full health is what liquidation uses. crvUSD liquidates at health below 0, while the
-    // soft liquidation in the AMM starts earlier
+    // Liquidation uses the full health. crvUSD liquidates at a health below 0. The soft
+    // liquidation in the AMM starts earlier.
     int256 health = controller.health(user, true);
     if (health <= -1e18) {
       return 0;
@@ -54,7 +54,7 @@ library LlamaLendActions {
     }
   }
 
-  /// @dev Repays debt of `onBehalfOf` to `controller`
+  /// @dev Repays debt of `onBehalfOf` in `controller`
   function repay(
     IController controller,
     ApprovalMode approvalMode,

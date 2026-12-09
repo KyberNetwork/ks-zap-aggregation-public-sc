@@ -100,9 +100,9 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into Morpho, the approval mode and the market parameters
+  /// @dev Decodes the lending context
   // 0: [94 bits unused] [2 bits approvalMode] [160 bits morpho address]
-  // 1 - 5: [5 * 256 bits market params]
+  // 1-5: [5 words of 256 bits] market params
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure

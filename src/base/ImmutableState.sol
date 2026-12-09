@@ -22,6 +22,7 @@ contract ImmutableState is Common {
   /// @dev Whether the wrapped native token has 6 decimals
   bool internal immutable IS_ARC_CHAIN_LIKE;
 
+  /// @param _WETH The wrapped native token
   constructor(address _WETH) {
     original = address(this);
     WETH = IWETH(_WETH);

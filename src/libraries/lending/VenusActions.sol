@@ -29,8 +29,8 @@ library VenusActions {
   /// threshold
   uint8 internal constant USE_LIQUIDATION_THRESHOLD = 1;
 
-  /// @dev Returns the normalized health factor of `user` across all markets of the Comptroller of
-  /// `vDebtToken` in 1e18, and the maximum when `user` has no debt
+  /// @dev Returns the normalized health factor of `user` in 1e18, across all markets of the
+  /// Comptroller of `vDebtToken`. Returns the maximum when `user` has no debt.
   function getNormalizedHF(IVToken vDebtToken, address user)
     internal
     view
@@ -105,7 +105,7 @@ library VenusActions {
     internal
   {
     uint256 underlyingBalance = vCollateralToken.balanceOfUnderlying(onBehalfOf);
-    // `redeemUnderlying` rounds the vTokens down and would leave 1 vToken after a full withdrawal.
+    // `redeemUnderlying` rounds the vTokens down and would leave 1 vToken after a full withdrawal
     bool redeemAll = withdrawAmount >= underlyingBalance;
 
     if (onBehalfOf == address(this)) {

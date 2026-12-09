@@ -35,9 +35,11 @@ import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
  * @notice Adds liquidity to a Pancake Infinity CL position with the token balances of the account
  * that delegatecalls it, or removes liquidity from a position that account holds
  * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances and the positions are those of
- * the proxy. Adding liquidity runs inside one lock of the vault. The tokens are approved on the
- * Permit2 contract of the position manager. The callbacks of other pools are delegatecalled to the
- * targets that the optimizers register.
+ * the proxy.
+ * @dev Adding liquidity runs inside one lock of the vault.
+ * @dev The tokens are approved on the Permit2 contract of the position manager.
+ * @dev The callbacks of other pools are delegatecalled to the targets that the optimizers
+ * register.
  */
 contract ZapPancakeInfinityBaseAdapter is
   IZapPancakeInfinityBaseAdapter,
@@ -154,7 +156,7 @@ contract ZapPancakeInfinityBaseAdapter is
 
   /// @inheritdoc IZapPancakeInfinityBaseAdapter
   function lockAcquired(bytes calldata data) external returns (bytes memory) {
-    // Runs inside the lock of the vault, which is `msg.sender`; the pool manager of the pool key
+    // Runs inside the lock of the vault, which is `msg.sender`. The pool manager of the pool key
     // is the CL pool manager. Both passes call `poolSwap` of the helper of the solver with the
     // same `poolSwap` parameters. The helper runs inside the lock and opens none. The callbacks of
     // an optimizer pool are delegatecalled to the targets that the optimizer registers.
@@ -235,7 +237,7 @@ contract ZapPancakeInfinityBaseAdapter is
 
     zapInResult.tokenId = state.tokenId;
 
-    // With `readBalanceFlag`, the leftover balances minus 1 are recorded; otherwise the amounts
+    // With `readBalanceFlag`, the leftover balances minus 1 are recorded. Otherwise the amounts
     // left after the pool swap of the last pass and its addition are recorded.
     if (solverParams.readBalanceFlag) {
       zapInResult.remainingAmount0 = params.poolKey.currency0.selfBalanceMinusOne();

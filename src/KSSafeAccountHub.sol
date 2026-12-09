@@ -59,6 +59,14 @@ contract KSSafeAccountHub is
   /// @inheritdoc IKSSafeAccountHub
   mapping(uint256 tokenId => address safe) public tokenIdToSafe;
 
+  /**
+   * @param _allowanceHub Allowance hub whose settlement restricts the transfers of the token
+   * @param _flashLoanAdapter Flash loan adapter, the only account allowed to call {execute}
+   * @param _safeProxyFactory Factory of the Safe Account proxies
+   * @param _safeSingleton Singleton of the Safe Account proxies
+   * @param name Name of the ERC721 token
+   * @param symbol Symbol of the ERC721 token
+   */
   constructor(
     address _allowanceHub,
     address _flashLoanAdapter,

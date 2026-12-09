@@ -97,7 +97,7 @@ contract ZapCurveAdapter is IZapCurveAdapter, ImmutableState {
       }
     }
 
-    // The pool runs with a zero minimum and mints the LP tokens to the proxy; the adapter checks
+    // The pool runs with a zero minimum and mints the LP tokens to the proxy. The adapter checks
     // them against `minLiquidity` and transfers them to the recipient.
     zapInResult.addedLiquidity =
       _addLiquidity(params.poolType, params.pool, zapInResult.addedAmounts, nativeValue);
@@ -183,8 +183,8 @@ contract ZapCurveAdapter is IZapCurveAdapter, ImmutableState {
     }
   }
 
-  /// @dev Calls `add_liquidity` of the pool with a zero minimum and returns the LP tokens minted;
-  /// only a TWOCRYPTO pool receives `nativeValue`
+  /// @dev Calls `add_liquidity` of the pool with a zero minimum and returns the LP tokens minted.
+  /// Only a TWOCRYPTO pool receives `nativeValue`.
   function _addLiquidity(
     CurvePoolType poolType,
     address pool,

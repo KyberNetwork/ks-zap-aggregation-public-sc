@@ -17,9 +17,9 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
  * @title ZapEtherFiLiquidVaultAdapter
  * @notice Deposits the balance of one token of the account that delegatecalls it into an ether.fi
  * Liquid vault through LiquidRefer
- * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances are those of the proxy. The
- * adapter does not remove liquidity: the vault pays withdrawals through a queue, outside the
- * transaction.
+ * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances are those of the proxy.
+ * @dev The adapter does not remove liquidity. The vault pays withdrawals through a queue, outside
+ * the transaction.
  */
 contract ZapEtherFiLiquidVaultAdapter is IZapEtherFiLiquidVaultAdapter, ImmutableState {
   using TokenHelper for address;

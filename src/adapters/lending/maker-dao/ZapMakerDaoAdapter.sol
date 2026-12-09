@@ -145,10 +145,9 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into the gem join, the DAI join, the jug, the approval mode
-  /// and the setup flag
+  /// @dev Decodes the lending context
   // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits gem join address]
-  // 1: [160 bits dai join address]
+  // 1: [160 bits DAI join address]
   // 2: [160 bits jug address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal

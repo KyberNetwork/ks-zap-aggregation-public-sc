@@ -6,11 +6,12 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
 /// @notice How a lending operation approves the token it sends to the protocol, encoded in 2 bits
 /// of the first word of the lending context
 enum ApprovalMode {
-  /// Approves nothing and uses the existing allowance
+  /// Approves nothing. The operation uses the existing allowance.
   NONE,
-  /// Approves the amount of the operation, and resets the allowance to 0 after the call
+  /// Approves the amount of the operation, or the token balance of this contract when the amount
+  /// is `type(uint256).max`. Sets the allowance to 0 after the call.
   EXACT,
-  /// Approves `type(uint256).max`
+  /// Approves `type(uint256).max`. Keeps the allowance after the call.
   MAX
 }
 
@@ -21,10 +22,8 @@ using ApprovalModeLibrary for ApprovalMode global;
 library ApprovalModeLibrary {
   using TokenHelper for address;
 
-  /// @dev Approves `spender` for `amount` of `token` according to `self`. It does nothing for the
-  /// mode `NONE`, a zero amount or a native token. For the mode `EXACT`, an `amount` of
-  /// `type(uint256).max` approves the balance of this contract, since the protocol works out the
-  /// amount to repay.
+  /// @dev Approves `spender` for `token` according to `self`. Does nothing for the mode `NONE`, a
+  /// zero `amount` or a native `token`.
   function approve(ApprovalMode self, address token, address spender, uint256 amount) internal {
     if (self == ApprovalMode.NONE || amount == 0 || token.isNative()) {
       return;
@@ -40,9 +39,8 @@ library ApprovalModeLibrary {
     }
   }
 
-  /// @dev Resets the allowance of `spender` to 0 after an operation that approved `amount` of
-  /// `token`. It does nothing unless `self` is `EXACT`, `amount` is not zero and `token` is not
-  /// native.
+  /// @dev Sets the allowance of `spender` for `token` to 0. Does nothing unless `self` is `EXACT`,
+  /// `amount` is not zero and `token` is not native.
   function resetApproval(ApprovalMode self, address token, address spender, uint256 amount)
     internal
   {

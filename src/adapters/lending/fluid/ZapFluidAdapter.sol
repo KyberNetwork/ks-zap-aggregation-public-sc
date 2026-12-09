@@ -22,8 +22,8 @@ contract ZapFluidAdapter is ILendingActionAdapter {
 
   /**
    * @inheritdoc ILendingActionAdapter
-   * @dev The NFT id 0 of the lending context, which opens a position, reads the newest NFT of the
-   * vault factory. Use it only directly after an opening call, which minted that NFT.
+   * @dev If the NFT id of the lending context is 0, the function reads the newest NFT of the vault
+   * factory. Use NFT id 0 only directly after a call that opened the position.
    */
   function getNormalizedHF(bytes calldata lendingContext, address)
     external
@@ -122,8 +122,7 @@ contract ZapFluidAdapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into the vault, the resolver, the approval mode and the NFT
-  /// id
+  /// @dev Decodes the lending context
   // 0: [94 bits unused] [2 bits approvalMode] [160 bits vault address]
   // 1: [160 bits resolver address]
   // 2: [256 bits NFT ID]

@@ -21,8 +21,9 @@ import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 /// flash loan of the flash loan adapter, which delegatecalls it as the target of the loan. The Safe
 /// delegatecalls `modifyLeverage` from a call of KSSafeAccountHub.
 /// @dev The owner limits are checked on the amounts of the lending call before it is made, and they
-/// bound the effect of the solver data on the position. After the call, the normalized health
-/// factor of the position must be within the range of the owner.
+/// bound the effect of the solver data on the position.
+/// @dev After the lending call, the normalized health factor of the position must be within the
+/// range of the owner.
 /// @dev The amount borrowed on an increase and the amount withdrawn on a decrease is the amount
 /// that the flash loan adapter lacks to repay the loan.
 /// @dev The lending call uses the whole balance of the Safe of the collateral token on an
@@ -36,10 +37,10 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
   using Address for address;
   using CalldataDecoder for bytes;
 
-  /// @dev Arc's native USDC (18 decimals) and its ERC20 counterpart (6 decimals) share the
-  /// same underlying balance. Amounts must be rescaled by this factor whenever a token is
-  /// relabeled between the native address and `address(WETH)` for the (external) lending
-  /// adapter call, since that call is interpreted per-token using standard decimals.
+  /// @dev Arc's native USDC has 18 decimals and its ERC20 counterpart has 6 decimals. Both share
+  /// one underlying balance. Rescale an amount by this factor when a token is relabeled between
+  /// the native address and `address(WETH)` for the lending adapter call. That call reads each
+  /// token with its standard decimals.
   uint256 internal constant NATIVE_TO_USDC_DECIMALS_SCALE = 1e12;
 
   /// @dev KSSafeAccountHub, the only account allowed to call {modifyLeverage}
@@ -144,7 +145,7 @@ contract ZapLeverageAdapter is IZapLeverageAdapter, ImmutableState {
     if (amount != 0 && amount >= minAmount) token.safeTransfer(owner, amount);
   }
 
-  /// @dev Swaps the loan through the swap target. A native loan token is not approved: the whole
+  /// @dev Swaps the loan through the swap target. A native loan token is not approved. The whole
   /// native balance is sent as the value of the call.
   function _swapLoan(address loanToken, LeverageSwap calldata swap) internal {
     (bool approvalFlag, address target) = swap.target.unpack();

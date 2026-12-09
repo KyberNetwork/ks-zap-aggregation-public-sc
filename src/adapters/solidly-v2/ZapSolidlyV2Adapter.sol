@@ -19,8 +19,8 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
  * @title ZapSolidlyV2Adapter
  * @notice Adds liquidity to a Solidly V2 pair with the token balances of the account that
  * delegatecalls it, or removes liquidity tokens that account holds
- * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances are those of the proxy. The
- * adapter serves every Solidly V2 fork through the helper of that fork.
+ * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances are those of the proxy.
+ * @dev The adapter serves every Solidly V2 fork through the helper of that fork.
  */
 contract ZapSolidlyV2Adapter is
   IZapSolidlyV2Adapter,

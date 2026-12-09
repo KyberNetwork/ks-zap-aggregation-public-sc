@@ -22,8 +22,12 @@ library FluidActions {
   /// @notice Thrown when the resolver returns no liquidation price for the vault of a position
   error FluidOraclePriceUnavailable(address vault);
 
-  /// @dev Returns the normalized health factor of the position `nftId`. The NFT id 0 reads the newest
-  /// NFT of the vault factory: use it only directly after an opening call, which minted that NFT.
+  /**
+   * @dev Returns the normalized health factor of the position `nftId`. Returns the maximum when
+   * the position has no debt.
+   * @dev The NFT id 0 reads the newest NFT of the vault factory. Use it only directly after an
+   * opening call, which minted that NFT.
+   */
   function getNormalizedHF(address vault, address resolver, uint256 nftId)
     internal
     view
@@ -104,8 +108,8 @@ library FluidActions {
     (IFluidVaultResolver.UserPosition memory userPosition,) =
       IFluidVaultResolver(resolver).positionByNftId(nftId);
 
-    // A full repay keeps the maximum, which approves the balance of this contract in the mode
-    // `EXACT`, since the vault works out the debt to take
+    // A full repay keeps the maximum. The mode `EXACT` then approves the balance of this contract,
+    // because the vault works out the debt to take.
     uint256 approvalAmount = repayAmount == type(uint256).max
       ? type(uint256).max
       : Math.min(repayAmount, userPosition.borrow);

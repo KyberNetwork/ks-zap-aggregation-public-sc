@@ -22,8 +22,8 @@ library MorphoActions {
   using SharesMathLib for uint256;
   using MarketParamsLib for MarketParams;
 
-  /// @dev Returns the normalized health factor of `user` in the market, as the maximum borrow over the
-  /// borrowed assets
+  /// @dev Returns the normalized health factor of `user` in the market, as the maximum borrow over
+  /// the borrowed assets. Returns the maximum when `user` has no debt.
   function getNormalizedHF(IMorpho morpho, MarketParams memory marketParams, address user)
     internal
     view

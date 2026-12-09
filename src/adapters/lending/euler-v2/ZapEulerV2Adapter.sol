@@ -135,8 +135,7 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     );
   }
 
-  /// @dev Decodes the lending context into the collateral vault, the debt vault, the approval mode
-  /// and the setup flag
+  /// @dev Decodes the lending context
   // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits collateral vault address]
   // 1: [160 bits debt vault address]
   function _decodeLendingContext(bytes calldata lendingContext)

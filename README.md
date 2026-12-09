@@ -33,7 +33,7 @@ callee verifies a signature of an account holding `SIGNER_ROLE` over the owner d
 data, then runs the callees named in the owner data in order, by call or by delegatecall. A
 delegatecalled adapter acts on the balances of the proxy. The owner data of each adapter carries the
 limits the owner signed, and the solver data carries the values the solver chose, which the adapter
-checks against those limits. Every composition ends with `ZapRefundAdapter`; a token balance below
+checks against those limits. Every composition ends with `ZapRefundAdapter`. A token balance below
 its minimum stays in the proxy.
 
 ## Development

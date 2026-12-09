@@ -4,16 +4,16 @@ pragma solidity ^0.8.0;
 /// @title ILendingActionAdapter
 /// @notice Interface of the lending action adapters
 interface ILendingActionAdapter {
-  /// @notice Thrown when supply collateral on behalf user is not supported
+  /// @notice Thrown when the adapter does not support supplying collateral on behalf of a user
   error SupplyCollateralOnBehalfOfNotSupported();
 
-  /// @notice Thrown when withdraw collateral on behalf of user is not supported
+  /// @notice Thrown when the adapter does not support withdrawing collateral on behalf of a user
   error WithdrawCollateralOnBehalfOfNotSupported();
 
-  /// @notice Thrown when borrow on behalf of user is not supported
+  /// @notice Thrown when the adapter does not support borrowing on behalf of a user
   error BorrowOnBehalfOfNotSupported();
 
-  /// @notice Thrown when repay on behalf of user is not supported
+  /// @notice Thrown when the adapter does not support repaying on behalf of a user
   error RepayOnBehalfOfNotSupported();
 
   /**

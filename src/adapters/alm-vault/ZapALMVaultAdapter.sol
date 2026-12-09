@@ -20,8 +20,9 @@ import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
  * @notice Deposits the token balances of the account that delegatecalls it into a vault of
  * concentrated liquidity positions, or removes vault shares that account holds
  * @dev AHV2ProxyCallee delegatecalls the adapter, so the balances and the shares are those of the
- * proxy. The callbacks of the pools are delegatecalled to the targets that the helper registers.
- * A vault protocol implements the deposit, the approval target and the withdrawal.
+ * proxy.
+ * @dev The callbacks of the pools are delegatecalled to the targets that the helper registers.
+ * @dev A vault protocol implements the deposit, the approval target and the withdrawal.
  */
 abstract contract ZapALMVaultAdapter is
   IZapALMVaultAdapter,
