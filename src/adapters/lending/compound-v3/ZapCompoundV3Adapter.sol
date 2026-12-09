@@ -6,7 +6,6 @@ import {
 } from '../../../interfaces/adapters/lending/ILendingActionAdapter.sol';
 import '../../../libraries/BitMask.sol';
 import {CompoundV3Actions} from '../../../libraries/lending/CompoundV3Actions.sol';
-import {ApprovalMode} from '../../../types/ApprovalMode.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 
@@ -15,16 +14,13 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 contract ZapCompoundV3Adapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
 
-  /// @dev Bit offset of the approval mode in the first word of the lending context
-  uint256 internal constant APPROVAL_MODE_OFFSET = 160;
-
   /// @inheritdoc ILendingActionAdapter
   function getNormalizedHF(bytes calldata lendingContext, address user)
     external
     view
     returns (uint256 normalizedHF)
   {
-    (address pool,) = _decodeLendingContext(lendingContext);
+    address pool = _decodeLendingContext(lendingContext);
     normalizedHF = CompoundV3Actions.getNormalizedHF(pool, user);
   }
 
@@ -35,10 +31,8 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     uint256 supplyAmount,
     address onBehalfOf
   ) external payable {
-    (address pool, ApprovalMode approvalMode) = _decodeLendingContext(lendingContext);
-    CompoundV3Actions.supplyCollateral(
-      pool, approvalMode, collateralToken, supplyAmount, onBehalfOf
-    );
+    address pool = _decodeLendingContext(lendingContext);
+    CompoundV3Actions.supplyCollateral(pool, collateralToken, supplyAmount, onBehalfOf);
   }
 
   /// @inheritdoc ILendingActionAdapter
@@ -48,7 +42,7 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (address pool,) = _decodeLendingContext(lendingContext);
+    address pool = _decodeLendingContext(lendingContext);
     CompoundV3Actions.withdrawCollateral(pool, collateralToken, withdrawAmount, onBehalfOf);
   }
 
@@ -59,7 +53,7 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (address pool,) = _decodeLendingContext(lendingContext);
+    address pool = _decodeLendingContext(lendingContext);
     CompoundV3Actions.borrow(pool, debtToken, borrowAmount, onBehalfOf);
   }
 
@@ -70,8 +64,8 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     uint256 repayAmount,
     address onBehalfOf
   ) external payable {
-    (address pool, ApprovalMode approvalMode) = _decodeLendingContext(lendingContext);
-    CompoundV3Actions.repay(pool, approvalMode, debtToken, repayAmount, onBehalfOf);
+    address pool = _decodeLendingContext(lendingContext);
+    CompoundV3Actions.repay(pool, debtToken, repayAmount, onBehalfOf);
   }
 
   /// @inheritdoc ILendingActionAdapter
@@ -83,9 +77,9 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (address pool, ApprovalMode approvalMode) = _decodeLendingContext(lendingContext);
+    address pool = _decodeLendingContext(lendingContext);
     CompoundV3Actions.supplyCollateralAndBorrow(
-      pool, approvalMode, collateralToken, supplyAmount, debtToken, borrowAmount, onBehalfOf
+      pool, collateralToken, supplyAmount, debtToken, borrowAmount, onBehalfOf
     );
   }
 
@@ -98,23 +92,22 @@ contract ZapCompoundV3Adapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (address pool, ApprovalMode approvalMode) = _decodeLendingContext(lendingContext);
+    address pool = _decodeLendingContext(lendingContext);
     CompoundV3Actions.repayAndWithdrawCollateral(
-      pool, approvalMode, debtToken, repayAmount, collateralToken, withdrawAmount, onBehalfOf
+      pool, debtToken, repayAmount, collateralToken, withdrawAmount, onBehalfOf
     );
   }
 
   /// @dev Decodes the lending context
-  // 0: [94 bits unused] [2 bits approvalMode] [160 bits pool address]
+  // 0: [96 bits unused] [160 bits pool address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure
-    returns (address pool, ApprovalMode approvalMode)
+    returns (address pool)
   {
     uint256 firstWord = lendingContext.decodeUint256();
     assembly ('memory-safe') {
       pool := and(firstWord, MASK_160_BITS)
-      approvalMode := and(shr(APPROVAL_MODE_OFFSET, firstWord), MASK_2_BITS)
     }
   }
 }

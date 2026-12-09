@@ -6,23 +6,19 @@ import {
 } from '../../../interfaces/adapters/lending/ILendingActionAdapter.sol';
 import '../../../libraries/BitMask.sol';
 import {MorphoActions} from '../../../libraries/lending/MorphoActions.sol';
-import {ApprovalMode} from '../../../types/ApprovalMode.sol';
 
-import {IMorpho, MarketParams} from '../../../vendors/morpho/IMorpho.sol';
+import {MarketParams} from '../../../vendors/morpho/IMorpho.sol';
 
 /// @title ZapMorphoAdapter
 /// @notice Lending action adapter of Morpho Blue markets
 contract ZapMorphoAdapter is ILendingActionAdapter {
-  /// @dev Bit offset of the approval mode in the first word of the lending context
-  uint256 internal constant APPROVAL_MODE_OFFSET = 160;
-
   /// @inheritdoc ILendingActionAdapter
   function getNormalizedHF(bytes calldata lendingContext, address user)
     external
     view
     returns (uint256 normalizedHF)
   {
-    (IMorpho morpho,, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
     normalizedHF = MorphoActions.getNormalizedHF(morpho, marketParams, user);
   }
 
@@ -33,9 +29,8 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     uint256 supplyAmount,
     address onBehalfOf
   ) external payable {
-    (IMorpho morpho, ApprovalMode approvalMode, MarketParams calldata marketParams) =
-      _decodeLendingContext(lendingContext);
-    MorphoActions.supplyCollateral(morpho, approvalMode, marketParams, supplyAmount, onBehalfOf);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
+    MorphoActions.supplyCollateral(morpho, marketParams, supplyAmount, onBehalfOf);
   }
 
   /// @inheritdoc ILendingActionAdapter
@@ -45,7 +40,7 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (IMorpho morpho,, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
     MorphoActions.withdrawCollateral(morpho, marketParams, withdrawAmount, onBehalfOf);
   }
 
@@ -54,7 +49,7 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     external
     payable
   {
-    (IMorpho morpho,, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
     MorphoActions.borrow(morpho, marketParams, borrowAmount, onBehalfOf);
   }
 
@@ -63,9 +58,8 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     external
     payable
   {
-    (IMorpho morpho, ApprovalMode approvalMode, MarketParams calldata marketParams) =
-      _decodeLendingContext(lendingContext);
-    MorphoActions.repay(morpho, approvalMode, marketParams, repayAmount, onBehalfOf);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
+    MorphoActions.repay(morpho, marketParams, repayAmount, onBehalfOf);
   }
 
   /// @inheritdoc ILendingActionAdapter
@@ -77,10 +71,9 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (IMorpho morpho, ApprovalMode approvalMode, MarketParams calldata marketParams) =
-      _decodeLendingContext(lendingContext);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
     MorphoActions.supplyCollateralAndBorrow(
-      morpho, approvalMode, marketParams, supplyAmount, borrowAmount, onBehalfOf
+      morpho, marketParams, supplyAmount, borrowAmount, onBehalfOf
     );
   }
 
@@ -93,25 +86,23 @@ contract ZapMorphoAdapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (IMorpho morpho, ApprovalMode approvalMode, MarketParams calldata marketParams) =
-      _decodeLendingContext(lendingContext);
+    (address morpho, MarketParams calldata marketParams) = _decodeLendingContext(lendingContext);
     MorphoActions.repayAndWithdrawCollateral(
-      morpho, approvalMode, marketParams, repayAmount, withdrawAmount, onBehalfOf
+      morpho, marketParams, repayAmount, withdrawAmount, onBehalfOf
     );
   }
 
   /// @dev Decodes the lending context
-  // 0: [94 bits unused] [2 bits approvalMode] [160 bits morpho address]
+  // 0: [96 bits unused] [160 bits morpho address]
   // 1-5: [5 words of 256 bits] market params
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure
-    returns (IMorpho morpho, ApprovalMode approvalMode, MarketParams calldata marketParams)
+    returns (address morpho, MarketParams calldata marketParams)
   {
     assembly ('memory-safe') {
       let firstWord := calldataload(lendingContext.offset)
       morpho := and(firstWord, MASK_160_BITS)
-      approvalMode := and(shr(APPROVAL_MODE_OFFSET, firstWord), MASK_2_BITS)
       marketParams := add(lendingContext.offset, 0x20)
     }
   }

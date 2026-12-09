@@ -6,11 +6,6 @@ import {
 } from '../../../interfaces/adapters/lending/ILendingActionAdapter.sol';
 import '../../../libraries/BitMask.sol';
 import {MakerDaoActions} from '../../../libraries/lending/MakerDaoActions.sol';
-import {ApprovalMode} from '../../../types/ApprovalMode.sol';
-
-import {DaiJoinLike} from '../../../vendors/maker-dao/DaiJoinLike.sol';
-import {GemJoinLike} from '../../../vendors/maker-dao/GemJoinLike.sol';
-import {JugLike} from '../../../vendors/maker-dao/JugLike.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 
@@ -19,10 +14,8 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 contract ZapMakerDaoAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
 
-  /// @dev Bit offset of the approval mode in the first word of the lending context
-  uint256 internal constant APPROVAL_MODE_OFFSET = 160;
   /// @dev Bit offset of the setup flag in the first word of the lending context
-  uint256 internal constant SETUP_FLAG_OFFSET = 162;
+  uint256 internal constant SETUP_FLAG_OFFSET = 160;
 
   /// @inheritdoc ILendingActionAdapter
   function getNormalizedHF(bytes calldata lendingContext, address user)
@@ -30,7 +23,7 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     view
     returns (uint256 normalizedHF)
   {
-    (GemJoinLike gemJoin,, JugLike jug,,) = _decodeLendingContext(lendingContext);
+    (address gemJoin,, address jug,) = _decodeLendingContext(lendingContext);
     normalizedHF = MakerDaoActions.getNormalizedHF(gemJoin, jug, user);
   }
 
@@ -41,15 +34,10 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     uint256 supplyAmount,
     address onBehalfOf
   ) external payable {
-    (
-      GemJoinLike gemJoin,
-      DaiJoinLike daiJoin,
-      JugLike jug,
-      ApprovalMode approvalMode,
-      bool setupFlag
-    ) = _decodeLendingContext(lendingContext);
+    (address gemJoin, address daiJoin, address jug, bool setupFlag) =
+      _decodeLendingContext(lendingContext);
     MakerDaoActions.supplyCollateralAndBorrow(
-      gemJoin, daiJoin, jug, approvalMode, setupFlag, collateralToken, supplyAmount, 0, onBehalfOf
+      gemJoin, daiJoin, jug, setupFlag, collateralToken, supplyAmount, 0, onBehalfOf
     );
   }
 
@@ -60,10 +48,9 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (GemJoinLike gemJoin, DaiJoinLike daiJoin,, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address gemJoin, address daiJoin,,) = _decodeLendingContext(lendingContext);
     MakerDaoActions.repayAndWithdrawCollateral(
-      gemJoin, daiJoin, approvalMode, address(0), 0, withdrawAmount, onBehalfOf
+      gemJoin, daiJoin, address(0), 0, withdrawAmount, onBehalfOf
     );
   }
 
@@ -74,15 +61,10 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (
-      GemJoinLike gemJoin,
-      DaiJoinLike daiJoin,
-      JugLike jug,
-      ApprovalMode approvalMode,
-      bool setupFlag
-    ) = _decodeLendingContext(lendingContext);
+    (address gemJoin, address daiJoin, address jug, bool setupFlag) =
+      _decodeLendingContext(lendingContext);
     MakerDaoActions.supplyCollateralAndBorrow(
-      gemJoin, daiJoin, jug, approvalMode, setupFlag, address(0), 0, borrowAmount, onBehalfOf
+      gemJoin, daiJoin, jug, setupFlag, address(0), 0, borrowAmount, onBehalfOf
     );
   }
 
@@ -93,10 +75,9 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     uint256 repayAmount,
     address onBehalfOf
   ) external payable {
-    (GemJoinLike gemJoin, DaiJoinLike daiJoin,, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address gemJoin, address daiJoin,,) = _decodeLendingContext(lendingContext);
     MakerDaoActions.repayAndWithdrawCollateral(
-      gemJoin, daiJoin, approvalMode, debtToken, repayAmount, 0, onBehalfOf
+      gemJoin, daiJoin, debtToken, repayAmount, 0, onBehalfOf
     );
   }
 
@@ -109,23 +90,10 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (
-      GemJoinLike gemJoin,
-      DaiJoinLike daiJoin,
-      JugLike jug,
-      ApprovalMode approvalMode,
-      bool setupFlag
-    ) = _decodeLendingContext(lendingContext);
+    (address gemJoin, address daiJoin, address jug, bool setupFlag) =
+      _decodeLendingContext(lendingContext);
     MakerDaoActions.supplyCollateralAndBorrow(
-      gemJoin,
-      daiJoin,
-      jug,
-      approvalMode,
-      setupFlag,
-      collateralToken,
-      supplyAmount,
-      borrowAmount,
-      onBehalfOf
+      gemJoin, daiJoin, jug, setupFlag, collateralToken, supplyAmount, borrowAmount, onBehalfOf
     );
   }
 
@@ -138,35 +106,27 @@ contract ZapMakerDaoAdapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (GemJoinLike gemJoin, DaiJoinLike daiJoin,, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address gemJoin, address daiJoin,,) = _decodeLendingContext(lendingContext);
     MakerDaoActions.repayAndWithdrawCollateral(
-      gemJoin, daiJoin, approvalMode, debtToken, repayAmount, withdrawAmount, onBehalfOf
+      gemJoin, daiJoin, debtToken, repayAmount, withdrawAmount, onBehalfOf
     );
   }
 
   /// @dev Decodes the lending context
-  // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits gem join address]
+  // 0: [95 bits unused] [1 bit setupFlag] [160 bits gem join address]
   // 1: [160 bits DAI join address]
   // 2: [160 bits jug address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure
-    returns (
-      GemJoinLike gemJoin,
-      DaiJoinLike daiJoin,
-      JugLike jug,
-      ApprovalMode approvalMode,
-      bool setupFlag
-    )
+    returns (address gemJoin, address daiJoin, address jug, bool setupFlag)
   {
     uint256 firstWord = lendingContext.decodeUint256();
     assembly ('memory-safe') {
       gemJoin := and(firstWord, MASK_160_BITS)
-      approvalMode := and(shr(APPROVAL_MODE_OFFSET, firstWord), MASK_2_BITS)
       setupFlag := and(shr(SETUP_FLAG_OFFSET, firstWord), MASK_1_BIT)
     }
-    daiJoin = DaiJoinLike(lendingContext.decodeAddress(1));
-    jug = JugLike(lendingContext.decodeAddress(2));
+    daiJoin = lendingContext.decodeAddress(1);
+    jug = lendingContext.decodeAddress(2);
   }
 }

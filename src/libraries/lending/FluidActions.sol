@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-import {ApprovalMode} from '../../types/ApprovalMode.sol';
+import {CommonLibrary} from '../CommonLibrary.sol';
 
 import {IFluidVaultResolver} from '../../vendors/fluid/IFluidVaultResolver.sol';
 import {IFluidVaultT1} from '../../vendors/fluid/IFluidVaultT1.sol';
@@ -17,6 +17,7 @@ import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 /// @title FluidActions
 /// @notice Lending operations of Fluid vaults on decoded parameters
 library FluidActions {
+  using CommonLibrary for address;
   using TokenHelper for address;
 
   /// @notice Thrown when the resolver returns no liquidation price for the vault of a position
@@ -69,7 +70,6 @@ library FluidActions {
   /// `onBehalfOf` when it is not this contract
   function supplyCollateralAndBorrow(
     address vault,
-    ApprovalMode approvalMode,
     uint256 nftId,
     address collateralToken,
     uint256 supplyAmount,
@@ -81,12 +81,14 @@ library FluidActions {
     if (supplyAmount > 0 && collateralToken.isNative()) {
       msgValue = supplyAmount;
     }
-    approvalMode.approve(collateralToken, vault, supplyAmount);
+    // A native token is sent as call value. The adapter passes `address(0)` (a native token) with
+    // amount 0 for a missing leg.
+    if (!collateralToken.isNative()) collateralToken.forceApproveInf(vault);
 
     (nftId,,) = IFluidVaultT1(vault).operate{value: msgValue}(
       nftId, int256(supplyAmount), int256(borrowAmount), address(0)
     );
-    approvalMode.resetApproval(collateralToken, vault, supplyAmount);
+    if (!collateralToken.isNative()) collateralToken.resetApproval(vault);
     if (onBehalfOf != address(this)) {
       address vaultFactory = IFluidVaultT1(vault).VAULT_FACTORY();
       IERC721(vaultFactory).transferFrom(address(this), onBehalfOf, nftId);
@@ -98,7 +100,6 @@ library FluidActions {
   function repayAndWithdrawCollateral(
     address vault,
     address resolver,
-    ApprovalMode approvalMode,
     uint256 nftId,
     address debtToken,
     uint256 repayAmount,
@@ -107,12 +108,6 @@ library FluidActions {
   ) internal {
     (IFluidVaultResolver.UserPosition memory userPosition,) =
       IFluidVaultResolver(resolver).positionByNftId(nftId);
-
-    // A full repay keeps the maximum. The mode `EXACT` then approves the balance of this contract,
-    // because the vault works out the debt to take.
-    uint256 approvalAmount = repayAmount == type(uint256).max
-      ? type(uint256).max
-      : Math.min(repayAmount, userPosition.borrow);
 
     uint256 nativeValue;
     if (repayAmount == type(uint256).max) {
@@ -132,13 +127,15 @@ library FluidActions {
       withdrawAmount = Math.min(withdrawAmount, userPosition.supply);
     }
 
-    approvalMode.approve(debtToken, vault, approvalAmount);
+    // A native token is sent as call value. The adapter passes `address(0)` (a native token) with
+    // amount 0 for a missing leg.
+    if (!debtToken.isNative()) debtToken.forceApproveInf(vault);
     unchecked {
       (nftId,,) = IFluidVaultT1(vault).operate{value: nativeValue}(
         nftId, -int256(withdrawAmount), -int256(repayAmount), address(0)
       );
     }
-    approvalMode.resetApproval(debtToken, vault, approvalAmount);
+    if (!debtToken.isNative()) debtToken.resetApproval(vault);
 
     if (onBehalfOf != address(this)) {
       address vaultFactory = IFluidVaultT1(vault).VAULT_FACTORY();

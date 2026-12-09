@@ -6,9 +6,6 @@ import {
 } from '../../../interfaces/adapters/lending/ILendingActionAdapter.sol';
 import '../../../libraries/BitMask.sol';
 import {VenusActions} from '../../../libraries/lending/VenusActions.sol';
-import {ApprovalMode} from '../../../types/ApprovalMode.sol';
-
-import {IVToken} from '../../../vendors/venus/IVToken.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 import {TokenHelper} from 'ks-common-sc/src/libraries/token/TokenHelper.sol';
@@ -19,10 +16,8 @@ contract ZapVenusAdapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
   using TokenHelper for address;
 
-  /// @dev Bit offset of the approval mode in the first word of the lending context
-  uint256 internal constant APPROVAL_MODE_OFFSET = 160;
   /// @dev Bit offset of the setup flag in the first word of the lending context
-  uint256 internal constant SETUP_FLAG_OFFSET = 162;
+  uint256 internal constant SETUP_FLAG_OFFSET = 160;
 
   /// @inheritdoc ILendingActionAdapter
   function getNormalizedHF(bytes calldata lendingContext, address user)
@@ -30,7 +25,7 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     view
     returns (uint256 normalizedHF)
   {
-    (, IVToken vDebtToken,,) = _decodeLendingContext(lendingContext);
+    (, address vDebtToken,) = _decodeLendingContext(lendingContext);
     normalizedHF = VenusActions.getNormalizedHF(vDebtToken, user);
   }
 
@@ -46,10 +41,9 @@ contract ZapVenusAdapter is ILendingActionAdapter {
   ) external payable {
     _checkSupplyCollateralOnBehalfOf(collateralToken, onBehalfOf);
 
-    (IVToken vCollateralToken,, ApprovalMode approvalMode, bool setupFlag) =
-      _decodeLendingContext(lendingContext);
+    (address vCollateralToken,, bool setupFlag) = _decodeLendingContext(lendingContext);
     VenusActions.supplyCollateral(
-      vCollateralToken, approvalMode, setupFlag, collateralToken, supplyAmount, onBehalfOf
+      vCollateralToken, setupFlag, collateralToken, supplyAmount, onBehalfOf
     );
   }
 
@@ -65,7 +59,7 @@ contract ZapVenusAdapter is ILendingActionAdapter {
   ) external payable {
     _checkWithdrawCollateralOnBehalfOf(collateralToken, onBehalfOf);
 
-    (IVToken vCollateralToken,,,) = _decodeLendingContext(lendingContext);
+    (address vCollateralToken,,) = _decodeLendingContext(lendingContext);
     VenusActions.withdrawCollateral(vCollateralToken, withdrawAmount, onBehalfOf);
   }
 
@@ -81,7 +75,7 @@ contract ZapVenusAdapter is ILendingActionAdapter {
   ) external payable {
     _checkBorrowOnBehalfOf(debtToken, onBehalfOf);
 
-    (, IVToken vDebtToken,, bool setupFlag) = _decodeLendingContext(lendingContext);
+    (, address vDebtToken, bool setupFlag) = _decodeLendingContext(lendingContext);
     VenusActions.borrow(vDebtToken, setupFlag, borrowAmount, onBehalfOf);
   }
 
@@ -92,8 +86,8 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     uint256 repayAmount,
     address onBehalfOf
   ) external payable {
-    (, IVToken vDebtToken, ApprovalMode approvalMode,) = _decodeLendingContext(lendingContext);
-    VenusActions.repay(vDebtToken, approvalMode, debtToken, repayAmount, onBehalfOf);
+    (, address vDebtToken,) = _decodeLendingContext(lendingContext);
+    VenusActions.repay(vDebtToken, debtToken, repayAmount, onBehalfOf);
   }
 
   /**
@@ -111,12 +105,11 @@ contract ZapVenusAdapter is ILendingActionAdapter {
     _checkSupplyCollateralOnBehalfOf(collateralToken, onBehalfOf);
     _checkBorrowOnBehalfOf(debtToken, onBehalfOf);
 
-    (IVToken vCollateralToken, IVToken vDebtToken, ApprovalMode approvalMode, bool setupFlag) =
+    (address vCollateralToken, address vDebtToken, bool setupFlag) =
       _decodeLendingContext(lendingContext);
     VenusActions.supplyCollateralAndBorrow(
       vCollateralToken,
       vDebtToken,
-      approvalMode,
       setupFlag,
       collateralToken,
       supplyAmount,
@@ -139,10 +132,9 @@ contract ZapVenusAdapter is ILendingActionAdapter {
   ) external payable {
     _checkWithdrawCollateralOnBehalfOf(collateralToken, onBehalfOf);
 
-    (IVToken vCollateralToken, IVToken vDebtToken, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address vCollateralToken, address vDebtToken,) = _decodeLendingContext(lendingContext);
     VenusActions.repayAndWithdrawCollateral(
-      vCollateralToken, vDebtToken, approvalMode, debtToken, repayAmount, withdrawAmount, onBehalfOf
+      vCollateralToken, vDebtToken, debtToken, repayAmount, withdrawAmount, onBehalfOf
     );
   }
 
@@ -174,24 +166,18 @@ contract ZapVenusAdapter is ILendingActionAdapter {
   }
 
   /// @dev Decodes the lending context
-  // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits vCollateralToken address]
+  // 0: [95 bits unused] [1 bit setupFlag] [160 bits vCollateralToken address]
   // 1: [160 bits vDebtToken address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure
-    returns (
-      IVToken vCollateralToken,
-      IVToken vDebtToken,
-      ApprovalMode approvalMode,
-      bool setupFlag
-    )
+    returns (address vCollateralToken, address vDebtToken, bool setupFlag)
   {
     uint256 firstWord = lendingContext.decodeUint256();
     assembly ('memory-safe') {
       vCollateralToken := and(firstWord, MASK_160_BITS)
-      approvalMode := and(shr(APPROVAL_MODE_OFFSET, firstWord), MASK_2_BITS)
       setupFlag := and(shr(SETUP_FLAG_OFFSET, firstWord), MASK_1_BIT)
     }
-    vDebtToken = IVToken(lendingContext.decodeAddress(1));
+    vDebtToken = lendingContext.decodeAddress(1);
   }
 }

@@ -44,6 +44,11 @@ library CommonLibrary {
     token.forceApprove(spender, type(uint256).max);
   }
 
+  /// @dev Sets the allowance of `spender` for `token` to 0
+  function resetApproval(address token, address spender) internal {
+    token.forceApprove(spender, 0);
+  }
+
   /// @dev Approves `permit2` for the maximum amount of `token`, and approves `spender` in `permit2`
   /// for the maximum amount and expiration
   function permit2ApproveInf(address token, address spender, IAllowanceTransfer permit2) internal {

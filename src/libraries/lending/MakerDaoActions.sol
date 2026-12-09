@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-import {ApprovalMode} from '../../types/ApprovalMode.sol';
+import {CommonLibrary} from '../CommonLibrary.sol';
 
 import {DaiJoinLike} from '../../vendors/maker-dao/DaiJoinLike.sol';
 import {GemJoinLike} from '../../vendors/maker-dao/GemJoinLike.sol';
@@ -13,18 +13,19 @@ import {Math} from 'openzeppelin-contracts/contracts/utils/math/Math.sol';
 /// @title MakerDaoActions
 /// @notice Lending operations of MakerDAO vaults on decoded parameters
 library MakerDaoActions {
+  using CommonLibrary for address;
   /// @dev Fixed point unit of 27 decimals
   uint256 internal constant RAY = 1e27;
 
   /// @dev Returns the normalized health factor of the vault of `user` in 1e18. Returns the maximum
   /// when the vault has no debt.
-  function getNormalizedHF(GemJoinLike gemJoin, JugLike jug, address user)
+  function getNormalizedHF(address gemJoin, address jug, address user)
     internal
     view
     returns (uint256 normalizedHF)
   {
-    VatLike vat = gemJoin.vat();
-    bytes32 ilk = gemJoin.ilk();
+    VatLike vat = GemJoinLike(gemJoin).vat();
+    bytes32 ilk = GemJoinLike(gemJoin).ilk();
 
     (uint256 ink, uint256 art) = vat.urns(ilk, user);
     if (art == 0) {
@@ -34,7 +35,7 @@ library MakerDaoActions {
     // `spot` is the delayed OSM price already divided by the liquidation ratio `mat`, and Dog
     // liquidates when `ink * spot < art * rate`. The rate is projected with the pending drip
     (,, uint256 spot,,) = vat.ilks(ilk);
-    uint256 rate = _getRate(jug, vat, ilk);
+    uint256 rate = _getRate(jug, address(vat), ilk);
 
     normalizedHF = Math.mulDiv(ink * spot, 1e18, art * rate);
   }
@@ -42,23 +43,22 @@ library MakerDaoActions {
   /// @dev Joins `supplyAmount` of collateral and draws `borrowAmount` of DAI for `onBehalfOf` in
   /// the vat. The setup flag lets the DAI join move the vat DAI of this contract.
   function supplyCollateralAndBorrow(
-    GemJoinLike gemJoin,
-    DaiJoinLike daiJoin,
-    JugLike jug,
-    ApprovalMode approvalMode,
+    address gemJoin,
+    address daiJoin,
+    address jug,
     bool setupFlag,
     address collateralToken,
     uint256 supplyAmount,
     uint256 borrowAmount,
     address onBehalfOf
   ) internal {
-    VatLike vat = gemJoin.vat();
-    bytes32 ilk = gemJoin.ilk();
+    VatLike vat = GemJoinLike(gemJoin).vat();
+    bytes32 ilk = GemJoinLike(gemJoin).ilk();
 
     if (supplyAmount > 0) {
-      approvalMode.approve(collateralToken, address(gemJoin), supplyAmount);
-      gemJoin.join(onBehalfOf, supplyAmount);
-      approvalMode.resetApproval(collateralToken, address(gemJoin), supplyAmount);
+      collateralToken.forceApproveInf(gemJoin);
+      GemJoinLike(gemJoin).join(onBehalfOf, supplyAmount);
+      collateralToken.resetApproval(gemJoin);
     }
 
     vat.frob(
@@ -66,31 +66,30 @@ library MakerDaoActions {
       onBehalfOf,
       onBehalfOf,
       address(this),
-      int256(_convertTo18(supplyAmount, gemJoin.dec())),
-      int256(Math.ceilDiv(borrowAmount * RAY, jug.drip(ilk)))
+      int256(_convertTo18(supplyAmount, GemJoinLike(gemJoin).dec())),
+      int256(Math.ceilDiv(borrowAmount * RAY, JugLike(jug).drip(ilk)))
     );
 
     if (borrowAmount > 0) {
       if (setupFlag) {
-        vat.hope(address(daiJoin));
+        vat.hope(daiJoin);
       }
-      daiJoin.exit(address(this), borrowAmount);
+      DaiJoinLike(daiJoin).exit(address(this), borrowAmount);
     }
   }
 
   /// @dev Repays DAI debt and withdraws collateral of `onBehalfOf` in the vat. `type(uint256).max`
   /// repays or withdraws all.
   function repayAndWithdrawCollateral(
-    GemJoinLike gemJoin,
-    DaiJoinLike daiJoin,
-    ApprovalMode approvalMode,
+    address gemJoin,
+    address daiJoin,
     address debtToken,
     uint256 repayAmount,
     uint256 withdrawAmount,
     address onBehalfOf
   ) internal {
-    VatLike vat = gemJoin.vat();
-    bytes32 ilk = gemJoin.ilk();
+    VatLike vat = GemJoinLike(gemJoin).vat();
+    bytes32 ilk = GemJoinLike(gemJoin).ilk();
 
     (uint256 ink, uint256 art) = vat.urns(ilk, onBehalfOf);
     (, uint256 rate,,,) = vat.ilks(ilk);
@@ -99,7 +98,7 @@ library MakerDaoActions {
     if (withdrawAmount == type(uint256).max) {
       dink = ink;
     } else {
-      dink = Math.min(ink, _convertTo18(withdrawAmount, gemJoin.dec()));
+      dink = Math.min(ink, _convertTo18(withdrawAmount, GemJoinLike(gemJoin).dec()));
     }
 
     uint256 dart;
@@ -111,9 +110,9 @@ library MakerDaoActions {
 
     if (dart > 0) {
       uint256 repayDai = Math.ceilDiv(dart * rate, RAY);
-      approvalMode.approve(debtToken, address(daiJoin), repayDai);
-      daiJoin.join(address(this), repayDai);
-      approvalMode.resetApproval(debtToken, address(daiJoin), repayDai);
+      debtToken.forceApproveInf(daiJoin);
+      DaiJoinLike(daiJoin).join(address(this), repayDai);
+      debtToken.resetApproval(daiJoin);
     }
 
     vat.frob(ilk, onBehalfOf, onBehalfOf, address(this), -int256(dink), -int256(dart));
@@ -122,7 +121,7 @@ library MakerDaoActions {
       if (onBehalfOf != address(this)) {
         vat.flux(ilk, onBehalfOf, address(this), dink);
       }
-      gemJoin.exit(address(this), _convertFrom18(dink, gemJoin.dec()));
+      GemJoinLike(gemJoin).exit(address(this), _convertFrom18(dink, GemJoinLike(gemJoin).dec()));
     }
   }
 
@@ -141,11 +140,11 @@ library MakerDaoActions {
   }
 
   /// @dev Returns the stability fee rate of `ilk` as of the current timestamp
-  function _getRate(JugLike jug, VatLike vat, bytes32 ilk) private view returns (uint256 rate) {
-    (, uint256 prev,,,) = vat.ilks(ilk);
-    (uint256 duty, uint256 rho) = jug.ilks(ilk);
+  function _getRate(address jug, address vat, bytes32 ilk) private view returns (uint256 rate) {
+    (, uint256 prev,,,) = VatLike(vat).ilks(ilk);
+    (uint256 duty, uint256 rho) = JugLike(jug).ilks(ilk);
 
-    rate = _rpow(jug.base() + duty, block.timestamp - rho, RAY) * prev / RAY;
+    rate = _rpow(JugLike(jug).base() + duty, block.timestamp - rho, RAY) * prev / RAY;
   }
 
   /// @dev Returns `x` to the power `n` in fixed point with base `b`

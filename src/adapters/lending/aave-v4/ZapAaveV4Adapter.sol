@@ -6,11 +6,6 @@ import {
 } from '../../../interfaces/adapters/lending/ILendingActionAdapter.sol';
 import '../../../libraries/BitMask.sol';
 import {AaveV4Actions} from '../../../libraries/lending/AaveV4Actions.sol';
-import {ApprovalMode} from '../../../types/ApprovalMode.sol';
-
-import {IGiverPositionManager} from '../../../vendors/aave-v4/IGiverPositionManager.sol';
-import {ISpoke} from '../../../vendors/aave-v4/ISpoke.sol';
-import {ITakerPositionManager} from '../../../vendors/aave-v4/ITakerPositionManager.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 
@@ -19,10 +14,8 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 contract ZapAaveV4Adapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
 
-  /// @dev Bit offset of the approval mode in the first word of the lending context
-  uint256 internal constant APPROVAL_MODE_OFFSET = 160;
   /// @dev Bit offset of the setup flag in the first word of the lending context
-  uint256 internal constant SETUP_FLAG_OFFSET = 162;
+  uint256 internal constant SETUP_FLAG_OFFSET = 160;
 
   /// @inheritdoc ILendingActionAdapter
   function getNormalizedHF(bytes calldata lendingContext, address user)
@@ -30,7 +23,7 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     view
     returns (uint256 normalizedHF)
   {
-    (ISpoke spoke,,,,,,) = _decodeLendingContext(lendingContext);
+    (address spoke,,,,,) = _decodeLendingContext(lendingContext);
     normalizedHF = AaveV4Actions.getNormalizedHF(spoke, user);
   }
 
@@ -41,18 +34,12 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     uint256 supplyAmount,
     address onBehalfOf
   ) external payable {
-    (
-      ISpoke spoke,
-      IGiverPositionManager giverPositionManager,,
-      uint256 colReserveId,,
-      ApprovalMode approvalMode,
-      bool setupFlag
-    ) = _decodeLendingContext(lendingContext);
+    (address spoke, address giverPositionManager,, uint256 colReserveId,, bool setupFlag) =
+      _decodeLendingContext(lendingContext);
     AaveV4Actions.supplyCollateral(
       spoke,
       giverPositionManager,
       colReserveId,
-      approvalMode,
       setupFlag,
       collateralToken,
       supplyAmount,
@@ -67,7 +54,7 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (ISpoke spoke,, ITakerPositionManager takerPositionManager, uint256 colReserveId,,,) =
+    (address spoke,, address takerPositionManager, uint256 colReserveId,,) =
       _decodeLendingContext(lendingContext);
     AaveV4Actions.withdrawCollateral(
       spoke, takerPositionManager, colReserveId, withdrawAmount, onBehalfOf
@@ -81,7 +68,7 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (ISpoke spoke,, ITakerPositionManager takerPositionManager,, uint256 debtReserveId,,) =
+    (address spoke,, address takerPositionManager,, uint256 debtReserveId,) =
       _decodeLendingContext(lendingContext);
     AaveV4Actions.borrow(spoke, takerPositionManager, debtReserveId, borrowAmount, onBehalfOf);
   }
@@ -93,14 +80,10 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     uint256 repayAmount,
     address onBehalfOf
   ) external payable {
-    (
-      ISpoke spoke,
-      IGiverPositionManager giverPositionManager,,,
-      uint256 debtReserveId,
-      ApprovalMode approvalMode,
-    ) = _decodeLendingContext(lendingContext);
+    (address spoke, address giverPositionManager,,, uint256 debtReserveId,) =
+      _decodeLendingContext(lendingContext);
     AaveV4Actions.repay(
-      spoke, giverPositionManager, debtReserveId, approvalMode, debtToken, repayAmount, onBehalfOf
+      spoke, giverPositionManager, debtReserveId, debtToken, repayAmount, onBehalfOf
     );
   }
 
@@ -114,12 +97,11 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     address onBehalfOf
   ) external payable {
     (
-      ISpoke spoke,
-      IGiverPositionManager giverPositionManager,
-      ITakerPositionManager takerPositionManager,
+      address spoke,
+      address giverPositionManager,
+      address takerPositionManager,
       uint256 colReserveId,
       uint256 debtReserveId,
-      ApprovalMode approvalMode,
       bool setupFlag
     ) = _decodeLendingContext(lendingContext);
 
@@ -129,7 +111,6 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
       takerPositionManager,
       colReserveId,
       debtReserveId,
-      approvalMode,
       setupFlag,
       collateralToken,
       supplyAmount,
@@ -148,12 +129,11 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     address onBehalfOf
   ) external payable {
     (
-      ISpoke spoke,
-      IGiverPositionManager giverPositionManager,
-      ITakerPositionManager takerPositionManager,
+      address spoke,
+      address giverPositionManager,
+      address takerPositionManager,
       uint256 colReserveId,
       uint256 debtReserveId,
-      ApprovalMode approvalMode,
     ) = _decodeLendingContext(lendingContext);
     AaveV4Actions.repayAndWithdrawCollateral(
       spoke,
@@ -161,7 +141,6 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
       takerPositionManager,
       colReserveId,
       debtReserveId,
-      approvalMode,
       debtToken,
       repayAmount,
       withdrawAmount,
@@ -170,7 +149,7 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
   }
 
   /// @dev Decodes the lending context
-  // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits spoke address]
+  // 0: [95 bits unused] [1 bit setupFlag] [160 bits spoke address]
   // 1: [160 bits giver position manager address]
   // 2: [160 bits taker position manager address]
   // 3: [256 bits collateral reserve id]
@@ -179,24 +158,22 @@ contract ZapAaveV4Adapter is ILendingActionAdapter {
     internal
     pure
     returns (
-      ISpoke spoke,
-      IGiverPositionManager giverPositionManager,
-      ITakerPositionManager takerPositionManager,
+      address spoke,
+      address giverPositionManager,
+      address takerPositionManager,
       uint256 colReserveId,
       uint256 debtReserveId,
-      ApprovalMode approvalMode,
       bool setupFlag
     )
   {
     uint256 firstWord = lendingContext.decodeUint256();
     assembly ('memory-safe') {
       spoke := and(firstWord, MASK_160_BITS)
-      approvalMode := and(shr(APPROVAL_MODE_OFFSET, firstWord), MASK_2_BITS)
       setupFlag := and(shr(SETUP_FLAG_OFFSET, firstWord), MASK_1_BIT)
     }
 
-    giverPositionManager = IGiverPositionManager(lendingContext.decodeAddress(1));
-    takerPositionManager = ITakerPositionManager(lendingContext.decodeAddress(2));
+    giverPositionManager = lendingContext.decodeAddress(1);
+    takerPositionManager = lendingContext.decodeAddress(2);
     colReserveId = lendingContext.decodeUint256(3);
     debtReserveId = lendingContext.decodeUint256(4);
   }

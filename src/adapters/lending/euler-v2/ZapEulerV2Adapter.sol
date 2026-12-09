@@ -6,9 +6,6 @@ import {
 } from '../../../interfaces/adapters/lending/ILendingActionAdapter.sol';
 import '../../../libraries/BitMask.sol';
 import {EulerV2Actions} from '../../../libraries/lending/EulerV2Actions.sol';
-import {ApprovalMode} from '../../../types/ApprovalMode.sol';
-
-import {IEVault} from '../../../vendors/euler-v2/IEVault.sol';
 
 import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecoder.sol';
 
@@ -17,10 +14,8 @@ import {CalldataDecoder} from 'ks-common-sc/src/libraries/calldata/CalldataDecod
 contract ZapEulerV2Adapter is ILendingActionAdapter {
   using CalldataDecoder for bytes;
 
-  /// @dev Bit offset of the approval mode in the first word of the lending context
-  uint256 internal constant APPROVAL_MODE_OFFSET = 160;
   /// @dev Bit offset of the setup flag in the first word of the lending context
-  uint256 internal constant SETUP_FLAG_OFFSET = 162;
+  uint256 internal constant SETUP_FLAG_OFFSET = 160;
 
   /// @inheritdoc ILendingActionAdapter
   function getNormalizedHF(bytes calldata lendingContext, address user)
@@ -28,7 +23,7 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     view
     returns (uint256 normalizedHF)
   {
-    (, IEVault debtVault,,) = _decodeLendingContext(lendingContext);
+    (, address debtVault,) = _decodeLendingContext(lendingContext);
 
     normalizedHF = EulerV2Actions.getNormalizedHF(debtVault, user);
   }
@@ -40,17 +35,10 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     uint256 supplyAmount,
     address onBehalfOf
   ) external payable {
-    (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode, bool setupFlag) =
+    (address collateralVault, address debtVault, bool setupFlag) =
       _decodeLendingContext(lendingContext);
     EulerV2Actions.supplyCollateralAndBorrow(
-      collateralVault,
-      debtVault,
-      approvalMode,
-      setupFlag,
-      collateralToken,
-      supplyAmount,
-      0,
-      onBehalfOf
+      collateralVault, debtVault, setupFlag, collateralToken, supplyAmount, 0, onBehalfOf
     );
   }
 
@@ -61,10 +49,9 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address collateralVault, address debtVault,) = _decodeLendingContext(lendingContext);
     EulerV2Actions.repayAndWithdrawCollateral(
-      collateralVault, debtVault, approvalMode, address(0), 0, withdrawAmount, onBehalfOf
+      collateralVault, debtVault, address(0), 0, withdrawAmount, onBehalfOf
     );
   }
 
@@ -75,10 +62,10 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode, bool setupFlag) =
+    (address collateralVault, address debtVault, bool setupFlag) =
       _decodeLendingContext(lendingContext);
     EulerV2Actions.supplyCollateralAndBorrow(
-      collateralVault, debtVault, approvalMode, setupFlag, address(0), 0, borrowAmount, onBehalfOf
+      collateralVault, debtVault, setupFlag, address(0), 0, borrowAmount, onBehalfOf
     );
   }
 
@@ -89,10 +76,9 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     uint256 repayAmount,
     address onBehalfOf
   ) external payable {
-    (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address collateralVault, address debtVault,) = _decodeLendingContext(lendingContext);
     EulerV2Actions.repayAndWithdrawCollateral(
-      collateralVault, debtVault, approvalMode, debtToken, repayAmount, 0, onBehalfOf
+      collateralVault, debtVault, debtToken, repayAmount, 0, onBehalfOf
     );
   }
 
@@ -105,17 +91,10 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     uint256 borrowAmount,
     address onBehalfOf
   ) external payable {
-    (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode, bool setupFlag) =
+    (address collateralVault, address debtVault, bool setupFlag) =
       _decodeLendingContext(lendingContext);
     EulerV2Actions.supplyCollateralAndBorrow(
-      collateralVault,
-      debtVault,
-      approvalMode,
-      setupFlag,
-      collateralToken,
-      supplyAmount,
-      borrowAmount,
-      onBehalfOf
+      collateralVault, debtVault, setupFlag, collateralToken, supplyAmount, borrowAmount, onBehalfOf
     );
   }
 
@@ -128,27 +107,25 @@ contract ZapEulerV2Adapter is ILendingActionAdapter {
     uint256 withdrawAmount,
     address onBehalfOf
   ) external payable {
-    (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode,) =
-      _decodeLendingContext(lendingContext);
+    (address collateralVault, address debtVault,) = _decodeLendingContext(lendingContext);
     EulerV2Actions.repayAndWithdrawCollateral(
-      collateralVault, debtVault, approvalMode, debtToken, repayAmount, withdrawAmount, onBehalfOf
+      collateralVault, debtVault, debtToken, repayAmount, withdrawAmount, onBehalfOf
     );
   }
 
   /// @dev Decodes the lending context
-  // 0: [93 bits unused] [1 bit setupFlag] [2 bits approvalMode] [160 bits collateral vault address]
+  // 0: [95 bits unused] [1 bit setupFlag] [160 bits collateral vault address]
   // 1: [160 bits debt vault address]
   function _decodeLendingContext(bytes calldata lendingContext)
     internal
     pure
-    returns (IEVault collateralVault, IEVault debtVault, ApprovalMode approvalMode, bool setupFlag)
+    returns (address collateralVault, address debtVault, bool setupFlag)
   {
     uint256 firstWord = lendingContext.decodeUint256();
     assembly ('memory-safe') {
       collateralVault := and(firstWord, MASK_160_BITS)
-      approvalMode := and(shr(APPROVAL_MODE_OFFSET, firstWord), MASK_2_BITS)
       setupFlag := and(shr(SETUP_FLAG_OFFSET, firstWord), MASK_1_BIT)
     }
-    debtVault = IEVault(lendingContext.decodeAddress(1));
+    debtVault = lendingContext.decodeAddress(1);
   }
 }
