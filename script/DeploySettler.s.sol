@@ -2,17 +2,17 @@
 pragma solidity ^0.8.0;
 
 import 'script/Base.s.sol';
-import 'src/KSZapRouterV3.sol';
+import 'src/KSZapSettlerV3.sol';
 
-contract DeployKSZapRouterV3Script is BaseZapAggScript {
-  string salt = '260717';
+contract DeployKSZapSettlerV3Script is BaseZapAggScript {
+  string salt = '261209';
 
   /**
-   * @dev Deploys KSZapRouterV3 contract to specified chains
+   * @dev Deploys KSZapSettlerV3 contract to specified chains
    *
    * Usage:
    * # Deploy to multiple chains using chain ids or aliases
-   * forge script DeployKSZapRouterV3Script \
+   * forge script DeployKSZapSettlerV3Script \
    *   --sig "run(string[])" \
    *   "[1,137,8453]" \
    *   --broadcast
@@ -21,10 +21,10 @@ contract DeployKSZapRouterV3Script is BaseZapAggScript {
     if (bytes(salt).length == 0) {
       revert('salt is required');
     }
-    string memory contractSalt = string.concat('KSZapRouterV3_', salt);
+    string memory contractSalt = string.concat('KSZapSettlerV3_', salt);
 
     bytes memory creationCode = abi.encodePacked(
-      vm.getCode('KSZapRouterV3'),
+      vm.getCode('KSZapSettlerV3'),
       abi.encode(
         adminOf[vm.getChainId()],
         guardiansOf[vm.getChainId()],
@@ -33,9 +33,9 @@ contract DeployKSZapRouterV3Script is BaseZapAggScript {
       )
     );
 
-    (address deployed,) = _create3Deploy(keccak256(bytes(contractSalt)), creationCode);
+    (address deployed,) = _createXDeploy(keccak256(bytes(contractSalt)), creationCode);
     if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast)) {
-      _writeAddress('router', deployed);
+      _writeAddress('settler', deployed);
     }
   }
 }

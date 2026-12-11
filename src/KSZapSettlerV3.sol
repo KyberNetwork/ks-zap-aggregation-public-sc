@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IKSZapExecutor} from './interfaces/IKSZapExecutor.sol';
-import {IKSZapRouterV3} from './interfaces/IKSZapRouterV3.sol';
+import {IKSZapSettlerV3} from './interfaces/IKSZapSettlerV3.sol';
 
 import {ValidateParams} from './types/ValidateParams.sol';
 import {ZapParams} from './types/ZapParams.sol';
@@ -19,8 +19,8 @@ import {Address} from 'openzeppelin-contracts/contracts/utils/Address.sol';
 import {TransientSlot} from 'openzeppelin-contracts/contracts/utils/TransientSlot.sol';
 import {ECDSA} from 'openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol';
 
-contract KSZapRouterV3 is
-  IKSZapRouterV3,
+contract KSZapSettlerV3 is
+  IKSZapSettlerV3,
   Lock,
   ManagementPausable,
   ManagementRescuable,
@@ -57,7 +57,7 @@ contract KSZapRouterV3 is
     return EXECUTOR_SLOT.asAddress().tload().functionDelegateCall(data);
   }
 
-  /// @inheritdoc IKSZapRouterV3
+  /// @inheritdoc IKSZapSettlerV3
   function ksExecute(bytes calldata data)
     external
     payable
@@ -97,7 +97,7 @@ contract KSZapRouterV3 is
     EXECUTOR_SLOT.asAddress().tstore(address(0));
   }
 
-  /// @inheritdoc IKSZapRouterV3
+  /// @inheritdoc IKSZapSettlerV3
   function msgSender() external view returns (address) {
     return _getLocker();
   }
